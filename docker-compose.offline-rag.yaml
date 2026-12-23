@@ -1,0 +1,4 @@
+services:
+  main:
+    volumes:
+      - ${CFD_BENCH_ROOT:-${PWD}}/offline_rag:/opt/docs:ro

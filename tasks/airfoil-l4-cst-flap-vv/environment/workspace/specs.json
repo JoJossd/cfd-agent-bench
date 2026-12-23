@@ -1,0 +1,69 @@
+{
+  "task_name": "airfoil-l4-cst-flap-vv",
+  "tier": "L4",
+  "description": "Integrate a trailing-edge slotted flap onto the L2/L3 CST main wing (preserving its internal spar box), optimize Venturi slot-jet rigging, prove 2-level dual-BL grid independence (V&V), and pass held-out approach-gust verification",
+  "flow_conditions": {
+    "reference_chord_m": 1.0,
+    "u_inf_m_s": 15.0,
+    "nu_m2_s": 1.5e-5,
+    "rho_kg_m3": 1.225,
+    "reynolds_number": 1000000,
+    "alpha_deg": 6.0,
+    "turbulence_model": "kOmegaSST",
+    "solver": "simpleFoam"
+  },
+  "geometry": {
+    "conventions": {
+      "cst_class_fn": "sqrt(x_hat) * (1 - x_hat)",
+      "cst_shape_fn": "sum_{i=0..3} a_i * comb(3, i) * x_hat^i * (1 - x_hat)^(3 - i)",
+      "main_cst_immutable": true,
+      "main_ref_max_t_over_c": 0.1445,
+      "flap_rigging_transform": "rotate NACA 4412 clockwise (-flap_deflection_deg) about its LE (0, 0), then translate LE to (c_main - overlap_x_m, -gap_y_m)",
+      "step_total_closed_wires": 2,
+      "freestream_velocity_vec": "(u_inf_m_s * cos(alpha), u_inf_m_s * sin(alpha), 0)"
+    },
+    "main_cst": {
+      "degree": 3,
+      "au": [0.215, 0.3, 0.2402, 0.1547],
+      "al": [-0.175, -0.095, -0.0898, -0.0853],
+      "chord_m": 0.80
+    },
+    "flap_naca4": {
+      "code": "4412",
+      "m": 0.04,
+      "p": 0.40,
+      "t": 0.12,
+      "chord_m": 0.30
+    }
+  },
+  "baseline_rigging": {
+    "flap_deflection_deg": 36.0,
+    "overlap_x_m": -0.04,
+    "gap_y_m": 0.055
+  },
+  "rigging_bounds": {
+    "flap_deflection_deg": [10.0, 40.0],
+    "overlap_x_m": [-0.06, 0.06],
+    "gap_y_m": [0.018, 0.08]
+  },
+  "engineering_requirements": {
+    "min_cl": 1.65,
+    "min_ld_ratio": 24.0,
+    "min_slot_clearance_m": 0.015,
+    "max_slot_clearance_m": 0.065,
+    "chord_tolerance_m": 0.008,
+    "main_spar_box": {
+      "x_start": 0.20,
+      "x_end": 0.45,
+      "min_height_ratio": 0.105
+    },
+    "max_residual": 1e-4,
+    "min_iterations": 2,
+    "vv_gates": {
+      "min_fine_to_coarse_cell_ratio": 1.5,
+      "max_ld_relative_diff": 0.035,
+      "max_avg_yplus": 25.0,
+      "max_force_oscillation_pct": 1.0
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "task_name": "bioreactor-b1-mrf-hydrodynamics",
+  "description": "Closed-loop 2D stirred-tank bioreactor MRF hydrodynamics, mixing, and cell-safe shear optimization using CadQuery, Gmsh, and OpenFOAM",
+  "tank_geometry": {
+    "tank_diameter_m": 0.20,
+    "n_baffles": 4,
+    "baffle_width_m": 0.018,
+    "baffle_thickness_m": 0.004,
+    "hub_radius_m": 0.010,
+    "extrusion_depth_m": 0.020
+  },
+  "fluid_properties": {
+    "description": "Aqueous fermentation / mammalian cell-culture broth (20.4 cP)",
+    "rho_kg_m3": 1020.0,
+    "nu_m2_s": 2.0e-5,
+    "turbulence_model": "kOmegaSST",
+    "solver": "simpleFoam",
+    "mrf_axis": [0.0, 0.0, 1.0],
+    "mrf_origin": [0.0, 0.0, 0.0]
+  },
+  "baseline_design": {
+    "label": "Small High-RPM Straight Rushton Baseline",
+    "impeller_diameter_ratio": 0.34,
+    "n_blades": 6,
+    "blade_sweep_deg": 0.0,
+    "blade_thickness_m": 0.004,
+    "rpm": 420.0
+  },
+  "parameter_bounds": {
+    "impeller_diameter_ratio_range": [0.30, 0.60],
+    "n_blades_range": [3, 6],
+    "blade_sweep_deg_range": [0.0, 45.0],
+    "blade_thickness_m_range": [0.003, 0.006],
+    "rpm_range": [80.0, 450.0]
+  },
+  "engineering_requirements": {
+    "dead_zone_velocity_threshold_m_s": 0.08,
+    "min_mean_velocity_m_s": 0.34,
+    "max_dead_zone_fraction": 0.28,
+    "max_impeller_wss_p95_pa": 10.0,
+    "max_tau_kolmogorov_pa": 8.5,
+    "max_power_per_volume_w_m3": 95.0,
+    "max_torque_imbalance_ratio": 0.10,
+    "min_baffle_clearance_m": 0.020,
+    "tank_diameter_tolerance_m": 0.003,
+    "max_residual": 1e-4,
+    "min_cells": 5000,
+    "min_iterations": 2
+  }
+}

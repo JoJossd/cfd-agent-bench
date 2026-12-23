@@ -1,0 +1,23 @@
+jobs/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.DS_Store
+
+# Local private notes & drafts (kept locally only)
+zx*.md
+cfd-airfoil.md
+cfd-bio.md
+cad-bench-design.md
+
+# Local private endpoint/proxy configs (copy from *.example.toml)
+codex-mcp-config.toml
+codex-offline-rag-config.toml
+*.local.toml
+
+# Generated offline RAG database & fetched third-party upstream docs (GPL)
+# Rebuild locally via:
+#   python3 offline_rag/fetch_upstream_docs.py && python3 offline_rag/build_index.py
+offline_rag/cfd_docs.db
+offline_rag/corpus/

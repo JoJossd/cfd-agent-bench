@@ -1,0 +1,42 @@
+schema_version = "1.4"
+
+[[artifacts]]
+source = "/app/output"
+destination = "demo_artifacts"
+
+[task]
+name = "cfd-agent-bench/airfoil-l2-cst-multipoint"
+version = "1.0.0"
+description = "L2: 8-parameter CST flying-wing airfoil multi-point optimization with internal spar box and pitching-moment reflex constraints"
+keywords = ["cfd", "openfoam", "cadquery", "gmsh", "cst", "multipoint", "flying-wing"]
+
+[[task.authors]]
+name = "CFD Agent Bench"
+
+[metadata]
+difficulty = "hard"
+tier = "L2"
+category = "cfd-engineering"
+tags = ["openfoam", "cadquery", "gmsh", "cst", "multipoint", "reflex", "spar-box"]
+
+[verifier]
+timeout_sec = 600.0
+environment_mode = "shared"
+collect = []
+
+[verifier.env]
+
+[agent]
+timeout_sec = 2400.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900.0
+cpus = 8
+memory = "8G"
+os = "linux"
+mcp_servers = []
+
+[environment.env]
+
+[solution.env]

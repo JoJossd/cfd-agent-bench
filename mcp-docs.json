@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "fetch": {
+      "command": "/opt/venv/bin/mcp-server-fetch",
+      "args": ["--ignore-robots-txt"]
+    },
+    "context7": {
+      "command": "/usr/local/bin/context7-mcp",
+      "args": []
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "task_name": "airfoil-l3-cst-audit-vv",
+  "tier": "L3",
+  "description": "Audit and repair a silently broken L2 CST multi-point OpenFOAM baseline, complete flying-wing CST optimization with spar-box & reflex constraints, prove 2-level grid independence (V&V), and pass held-out off-design verification",
+  "flow_conditions": {
+    "chord_m": 1.0,
+    "u_inf_m_s": 15.0,
+    "nu_m2_s": 1.5e-5,
+    "rho_kg_m3": 1.225,
+    "reynolds_number": 1000000,
+    "turbulence_model": "kOmegaSST",
+    "solver": "simpleFoam",
+    "operating_points": {
+      "cruise": {
+        "alpha_deg": 4.0
+      },
+      "climb": {
+        "alpha_deg": 10.0
+      }
+    }
+  },
+  "baseline_cst": {
+    "degree": 3,
+    "au": [0.34, 0.34, 0.34, 0.34],
+    "al": [-0.34, -0.34, -0.34, -0.34]
+  },
+  "engineering_requirements": {
+    "cruise_min_ld_ratio": 38.0,
+    "cruise_min_cl": 0.55,
+    "cruise_max_abs_cm_pitch": 0.045,
+    "climb_min_cl": 1.05,
+    "climb_min_ld_ratio": 25.0,
+    "spar_box": {
+      "x_start": 0.20,
+      "x_end": 0.45,
+      "min_height_ratio": 0.105
+    },
+    "min_thickness_ratio": 0.12,
+    "max_thickness_ratio": 0.28,
+    "min_le_radius_ratio": 0.012,
+    "chord_tolerance_m": 0.005,
+    "max_residual": 1e-4,
+    "min_iterations": 2,
+    "vv_gates": {
+      "min_fine_to_coarse_cell_ratio": 1.5,
+      "max_ld_relative_diff": 0.03,
+      "max_avg_yplus": 25.0,
+      "max_force_oscillation_pct": 0.5
+    }
+  }
+}

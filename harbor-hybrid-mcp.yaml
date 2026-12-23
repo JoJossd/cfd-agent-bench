@@ -1,0 +1,33 @@
+jobs_dir: jobs
+n_attempts: 1
+n_concurrent_trials: 1
+timeout_multiplier: 1.0
+agent_timeout_multiplier: 200.0
+
+environment:
+  type: docker
+  force_build: false
+  delete: true
+  extra_docker_compose:
+    - docker-compose.offline-rag.yaml
+    - docker-compose.host-net.yaml
+
+agents:
+  - import_path: agents.stdin_codex:StdinCodex
+    model_name: openai/qwen38-flash
+    skills:
+      - skills/cfd-api-reference
+    kwargs:
+      skip_install: true
+      disable_web_search: true
+      config: codex-mcp-config.toml
+
+datasets:
+  - path: tasks
+
+extra_instructions:
+  - "Resource limits: Container cgroup physical limits are strictly 8 CPU cores and 8 GB RAM (ignore any host-level values exposed by `/proc/cpuinfo` or `free`). Never exceed 8 total concurrent MPI ranks / worker processes across all active jobs, and clean up temporary `processor*` directories from discarded runs so memory / page-cache stays within 8 GB."
+  - "Process safety: NEVER kill processes by matching command-line arguments (no `pkill -f`, `pgrep -f`, or `ps ... args | grep ... | kill`), which risks terminating the agent or MCP helpers. Prefer synchronous `subprocess.run(..., timeout=...)`; if stopping a background solver, only use exact binary name (`pkill -x simpleFoam` / `pkill -x mpirun`) or an explicitly saved child PID (`$!`)."
+  - "Mesh export: NEVER hand-write `.msh` files or custom O-grid/Z-extrusion mesh writers. Always use Gmsh's native OCC `gmsh.model.occ.extrude([(2, fluid_surf)], 0, 0, dz, numElements=[1], recombine=True)`, classify EVERY 2D surface from `gmsh.model.getBoundary([(3, vol)], oriented=False)` into 2D physical groups (so `gmshToFoam` has zero `defaultFaces`) plus a 3D fluid physical group, run `gmsh.model.mesh.generate(3)`, and export with `Mesh.MshFileVersion = 2.2` via `gmsh.write(...)`."
+  - "Time & iteration discipline: Treat this as an engineering delivery task, NOT an open-ended academic study. Cap preliminary mesh/BC probes to at most 3 short runs. As soon as all explicitly required constraints, operating points, and V&V checks in the task instructions and `/app/specs.json` pass (with standard `checkMesh` reporting `Mesh OK` and solver convergence criteria met), STOP searching immediately and generate the required final outputs. Unless explicitly required by the task, do NOT run extra farfield-size convergence studies, discretization-scheme comparisons, or parameter sweeps chasing higher metrics beyond the required thresholds."
+  - "Mesh & solver efficiency: Never run `checkMesh -allGeometry -allTopology` to chase secondary determinant or aspect-ratio warnings once plain `checkMesh` reports `Mesh OK`. Keep mesh sizes economical for the physics (do not over-refine outer regions; scale up only for multi-body gaps, low-y+ wall resolution, or explicit multi-level V&V requirements). For steady `simpleFoam` runs, use `SIMPLE.residualControl` in `system/fvSolution` to avoid thousands of redundant iterations, and verify that integrated quantities (e.g., `Cl`/`Cd`) have actually stabilized before accepting an early stop."

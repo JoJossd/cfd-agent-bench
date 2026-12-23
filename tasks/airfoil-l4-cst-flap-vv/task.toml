@@ -1,0 +1,42 @@
+schema_version = "1.4"
+
+[[artifacts]]
+source = "/app/output"
+destination = "demo_artifacts"
+
+[task]
+name = "cfd-agent-bench/airfoil-l4-cst-flap-vv"
+version = "1.0.0"
+description = "L4: Two-element CST flying-wing + slotted high-lift flap integration, dual boundary-layer meshing, 2-level grid independence V&V, and held-out approach gust verification"
+keywords = ["cfd", "openfoam", "cadquery", "gmsh", "cst", "multi-element", "high-lift", "flap", "grid-independence", "vv"]
+
+[[task.authors]]
+name = "CFD Agent Bench"
+
+[metadata]
+difficulty = "hard"
+tier = "L4"
+category = "cfd-engineering"
+tags = ["openfoam", "cadquery", "gmsh", "cst", "multi-element", "flap", "high-lift", "grid-independence", "held-out"]
+
+[verifier]
+timeout_sec = 600.0
+environment_mode = "shared"
+collect = []
+
+[verifier.env]
+
+[agent]
+timeout_sec = 3000.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900.0
+cpus = 8
+memory = "8G"
+os = "linux"
+mcp_servers = []
+
+[environment.env]
+
+[solution.env]

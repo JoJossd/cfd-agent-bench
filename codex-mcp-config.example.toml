@@ -1,0 +1,50 @@
+# Copy this file to `codex-mcp-config.toml` and point `base_url` to your OpenAI-compatible endpoint.
+model = "qwen38-flash"
+model_provider = "dgx"
+model_context_window = 262144
+model_auto_compact_token_limit = 160000
+model_reasoning_effort = "xhigh"
+
+[model_providers.dgx]
+name = "DGX Spark Qwen3.8"
+base_url = "http://127.0.0.1:8000/v1"
+wire_api = "responses"
+env_key = "DGX_API_KEY"
+requires_openai_auth = false
+
+[features]
+view_image = false
+mcp_lazy_stdio_startup = false
+plugins = false
+
+[mcp_servers.cfd_docs]
+command = "/opt/venv/bin/python"
+args = ["/opt/docs/cfd_docs.py", "--db", "/opt/docs/cfd_docs.db", "--mcp"]
+required = true
+startup_timeout_sec = 20
+tool_timeout_sec = 30
+
+[mcp_servers.fetch]
+command = "/opt/venv/bin/mcp-server-fetch"
+args = ["--ignore-robots-txt"]
+required = false
+startup_timeout_sec = 30
+tool_timeout_sec = 60
+
+# Optional: configure proxy for external MCP servers if needed
+# [mcp_servers.fetch.env]
+# HTTP_PROXY = "http://127.0.0.1:7890"
+# HTTPS_PROXY = "http://127.0.0.1:7890"
+# NO_PROXY = "192.168.*,172.16.*,10.*,127.0.0.1,localhost"
+
+[mcp_servers.context7]
+command = "/usr/local/bin/context7-mcp"
+args = []
+required = false
+startup_timeout_sec = 30
+tool_timeout_sec = 60
+
+# [mcp_servers.context7.env]
+# HTTP_PROXY = "http://127.0.0.1:7890"
+# HTTPS_PROXY = "http://127.0.0.1:7890"
+# NO_PROXY = "192.168.*,172.16.*,10.*,127.0.0.1,localhost"

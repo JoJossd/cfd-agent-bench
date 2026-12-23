@@ -1,0 +1,33 @@
+jobs_dir: jobs
+n_attempts: 3
+n_concurrent_trials: 1
+timeout_multiplier: 1.0
+agent_timeout_multiplier: 200.0
+
+environment:
+  type: docker
+  force_build: false
+  delete: true
+  extra_docker_compose:
+    - docker-compose.offline-rag.yaml
+    - docker-compose.host-net.yaml
+
+agents:
+  - import_path: agents.stdin_codex:StdinCodex
+    model_name: openai/qwen38-flash
+    skills:
+      - skills/cfd-api-reference
+    kwargs:
+      skip_install: true
+      disable_web_search: true
+      config: codex-mcp-config.toml
+
+tasks:
+  - path: tasks_bioreactor/bioreactor-b1-mrf-hydrodynamics
+
+extra_instructions:
+  - "Resource limits: Container cgroup physical limits are strictly 8 CPU cores and 8 GB RAM (ignore any host-level values exposed by `/proc/cpuinfo` or `free`). Never exceed 8 total concurrent MPI ranks / worker processes across all active jobs, and clean up temporary `processor*` directories from discarded runs so memory / page-cache stays within 8 GB."
+  - "Process safety: NEVER kill processes by matching command-line arguments (no `pkill -f`, `pgrep -f`, or `ps ... args | grep ... | kill`), which risks terminating the agent or MCP helpers. Prefer synchronous `subprocess.run(..., timeout=...)`; if stopping a background solver, only use exact binary name (`pkill -x simpleFoam` / `pkill -x mpirun`) or an explicitly saved child PID (`$!`)."
+  - "Conformal MRF mesh export: NEVER hand-write `.msh` files. In Gmsh OCC, cut the impeller from the baffled tank, `fragment` the 2D fluid surface with a concentric MRF disk (`r_mrf` strictly between impeller tip and baffle inner tip), extrude BOTH inner and outer 2D surfaces together in one `gmsh.model.occ.extrude(..., 0, 0, dz, numElements=[1], recombine=True)` call so the MRF interface is conformal, assign 3D physical groups `MRFZone` and `outerFluid` (so `gmshToFoam` automatically writes `constant/polyMesh/cellZones`), assign 2D outer boundary surfaces via `getBoundary(..., combined=True, oriented=False)` into `impellerWall`, `tankWall`, and `frontAndBack`, and export with `Mesh.MshFileVersion = 2.2`."
+  - "MRF boundary velocity & units: In `constant/MRFProperties`, `omega` MUST be in `rad/s` (`rpm * 2*pi / 60`), NEVER raw RPM. On static MRF meshes, use `type fixedValue; value uniform (0 0 0);` (not `movingWallVelocity`, which reads zero mesh flux on a static mesh) on `impellerWall` with `nonRotatingPatches ();` so `MRFZone::correctBoundaryVelocity` enforces `U = omega x r`, and `noSlip` on `tankWall`."
+  - "Time & iteration discipline: Treat this as an engineering delivery task. Cap preliminary probes to at most 3 short runs. As soon as all constraints in `/app/specs.json` (mixing, shear, P/V, torque balance, residuals, and `checkMesh` Mesh OK) pass, STOP searching immediately and generate the required final artifacts."

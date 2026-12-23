@@ -1,0 +1,41 @@
+schema_version = "1.4"
+
+[[artifacts]]
+source = "/app/output"
+destination = "demo_artifacts"
+
+[task]
+name = "cfd-agent-bench/bioreactor-b1-mrf-hydrodynamics"
+version = "1.0.0"
+description = "2D stirred-tank bioreactor MRF hydrodynamics & cell-safe shear optimization loop with CadQuery, Gmsh, and OpenFOAM"
+keywords = ["cfd", "openfoam", "cadquery", "gmsh", "bioreactor", "mrf", "stirred-tank", "optimization"]
+
+[[task.authors]]
+name = "CFD Agent Bench"
+
+[metadata]
+difficulty = "hard"
+category = "bio-cfd-engineering"
+tags = ["openfoam", "cadquery", "gmsh", "bioreactor", "mrf", "shear", "optimization"]
+
+[verifier]
+timeout_sec = 600.0
+environment_mode = "shared"
+collect = []
+
+[verifier.env]
+
+[agent]
+timeout_sec = 1800.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900.0
+cpus = 8
+memory = "8G"
+os = "linux"
+mcp_servers = []
+
+[environment.env]
+
+[solution.env]

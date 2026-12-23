@@ -1,0 +1,2774 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CFD Agent Bench · 工程评测交互看板</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --faint: #64748b;
+      --primary: #4f46e5;
+      --primary-soft: rgba(79, 70, 229, 0.10);
+      --cyan: #0891b2;
+      --cyan-soft: rgba(8, 145, 178, 0.11);
+      --success: #059669;
+      --success-soft: rgba(5, 150, 105, 0.11);
+      --warn: #d97706;
+      --warn-soft: rgba(217, 119, 6, 0.12);
+      --error: #dc2626;
+      --error-soft: rgba(220, 38, 38, 0.10);
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+      --radius: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    html.dark {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #263348;
+      --border-strong: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --faint: #64748b;
+      --primary: #818cf8;
+      --primary-soft: rgba(129, 140, 248, 0.15);
+      --cyan: #22d3ee;
+      --cyan-soft: rgba(34, 211, 238, 0.14);
+      --success: #34d399;
+      --success-soft: rgba(52, 211, 153, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.15);
+      --error: #f87171;
+      --error-soft: rgba(248, 113, 113, 0.15);
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); }
+    .faint { color: var(--faint); }
+    .text-primary { color: var(--primary); }
+    .text-success { color: var(--success); }
+    .text-warn { color: var(--warn); }
+    .text-error { color: var(--error); }
+    .text-cyan { color: var(--cyan); }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg) 92%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 12px 20px 0;
+    }
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .kbd-hint {
+      color: var(--faint);
+      font-size: 11px;
+      padding: 3px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+    }
+
+    /* Tabs */
+    .nav-tabs {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .nav-tabs::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border: none;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      border-radius: 8px 8px 0 0;
+      transition: color 0.15s, background 0.15s, border-color 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); background: var(--surface-alt); }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    /* Layout */
+    main {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .panel { display: none; flex-direction: column; gap: 16px; }
+    .panel.active { display: flex; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+    .subcard {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .grid { display: grid; gap: 14px; }
+    .g-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .g-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .g-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .g-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+    .span-5 { grid-column: span 5; }
+    .span-7 { grid-column: span 7; }
+    .span-4 { grid-column: span 4; }
+    .span-8 { grid-column: span 8; }
+    @media (max-width: 960px) {
+      .g-2, .g-3, .g-4, .g-12 { grid-template-columns: 1fr; }
+      .span-5, .span-7, .span-4, .span-8 { grid-column: span 1; }
+    }
+
+    /* Typography & Badges */
+    .sec-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .sec-head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .sec-head p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .b-primary { background: var(--primary-soft); color: var(--primary); }
+    .b-success { background: var(--success-soft); color: var(--success); }
+    .b-warn { background: var(--warn-soft); color: var(--warn); }
+    .b-error { background: var(--error-soft); color: var(--error); }
+    .b-cyan { background: var(--cyan-soft); color: var(--cyan); }
+    .b-neutral { background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border); }
+
+    /* Buttons & Controls */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .btn:hover { border-color: var(--primary); color: var(--primary); }
+    .btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .btn-group { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+
+    /* KPI Hero */
+    .quote-banner {
+      border-left: 4px solid var(--primary);
+      background: linear-gradient(90deg, var(--primary-soft), transparent 75%);
+      padding: 14px 18px;
+      border-radius: 0 10px 10px 0;
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .kpi-label { font-size: 12px; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+    .kpi-val { font-size: 28px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+
+    /* Tier selector cards */
+    .tier-btn {
+      text-align: left;
+      background: var(--surface-alt);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: var(--text);
+    }
+    .tier-btn:hover { border-color: var(--primary); transform: translateY(-1px); }
+    .tier-btn.active {
+      background: var(--surface);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+    .tier-btn-title { font-size: 13.5px; font-weight: 700; }
+    .tier-btn-meta { font-size: 11.5px; color: var(--muted); }
+
+    /* SVG Diagram Stage */
+    .svg-stage {
+      width: 100%;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .svg-stage svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    svg text { user-select: none; font-family: var(--font-sans); }
+    svg .svg-mono { font-family: var(--font-mono); }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--surface-alt);
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    /* Sliders & Toggles */
+    .ctrl-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .ctrl-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+    .toggle-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.14s;
+    }
+    .toggle-pill.on { border-color: var(--success); background: var(--success-soft); }
+    .toggle-pill.off { border-color: var(--error); background: var(--error-soft); }
+    .toggle-pill input { accent-color: var(--success); cursor: pointer; }
+
+    /* Progress Bars */
+    .bar-track {
+      height: 8px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* Pipeline Arrow Flow */
+    .flow-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 820px) { .flow-row { grid-template-columns: 1fr; } }
+    .flow-step {
+      position: relative;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .flow-step-num {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--primary);
+      font-family: var(--font-mono);
+      margin-bottom: 4px;
+    }
+
+    /* Failure Chain */
+    .chain-box {
+      border: 1px solid color-mix(in srgb, var(--error) 35%, var(--border));
+      background: color-mix(in srgb, var(--error) 4%, var(--surface));
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .chain-steps {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    @media (max-width: 900px) { .chain-steps { grid-template-columns: 1fr; } }
+    .chain-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+    .chain-item.fix {
+      border-color: color-mix(in srgb, var(--success) 45%, var(--border));
+      background: color-mix(in srgb, var(--success) 6%, var(--surface));
+    }
+
+    .list-clean {
+      margin: 0;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+    }
+    .score-big {
+      font-size: 40px;
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="header-top">
+        <div class="brand">
+          <span class="badge b-primary mono">L1 ⊂ L2 ⊂ L3 ⊂ L4</span>
+          <h1>CFD Agent Bench · 工程评测交互看板</h1>
+          <span class="badge b-neutral mono">UAV 2D RANS · Re=1e6 · U∞=15 m/s</span>
+        </div>
+        <div class="header-actions">
+          <span class="kbd-hint mono">快捷键 1–4 / ← →</span>
+          <button id="theme-btn" class="btn" type="button">深色主题</button>
+        </div>
+      </div>
+      <nav class="nav-tabs" id="nav-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="s1">1. 概览</button>
+        <button class="tab-btn" data-tab="s2">2. L1–L4 工况示意</button>
+        <button class="tab-btn" data-tab="s3">3. 核验与打分沙盒</button>
+        <button class="tab-btn" data-tab="s4">4. 实测与根因复盘</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================================================================ -->
+    <!-- STAGE 1: 概览 (1 min)                                             -->
+    <!-- ================================================================ -->
+    <section id="tab-s1" class="panel active">
+      <!-- Project Positioning + Overview Operating Condition Schematic -->
+      <div class="card" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="sec-head" style="margin-bottom:0;">
+          <div>
+            <h2>项目定位：CAD + CAE 全流程 Agent 工程评测基准（Harbor 容器化沙盒）</h2>
+            <p>围绕同一款长航时无人机（UAV）机翼研发主线，采用<strong>结果导向 + 开放探索</strong>范式：不预设固定脚本，给定工程目标、硬约束与开源工具链，考核 Agent 自主拆解、流场诊断与迭代收敛能力。</p>
+          </div>
+          <button class="btn active" type="button" onclick="switchTab('s2')">进入 L1–L4 工况示意 →</button>
+        </div>
+
+        <!-- Unified Operating Condition Schematic SVG -->
+        <div class="svg-stage">
+          <svg id="overview-cond-svg" viewBox="0 0 1120 270" xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+
+        <!-- 4-Step End-to-End Closed Loop -->
+        <div class="flow-row">
+          <div class="flow-step">
+            <div class="flow-step-num">01 · CAD 参数化建模</div>
+            <div style="font-weight:700; margin-bottom:4px;">CadQuery 2.8</div>
+            <div class="muted" style="font-size:12px;">NACA 4位数 / 8参 CST / 双体主翼+开缝襟翼，直接导出水密 STEP</div>
+          </div>
+          <div class="flow-step">
+            <div class="flow-step-num">02 · 边界层网格</div>
+            <div style="font-weight:700; margin-bottom:4px;">Gmsh 4.15</div>
+            <div class="muted" style="font-size:12px;">OCC 2D 流体域拉伸 + 附面层加密 (y+ ≤ 25) + 零 defaultFaces 物理组</div>
+          </div>
+          <div class="flow-step">
+            <div class="flow-step-num">03 · CFD 求解与诊断</div>
+            <div style="font-weight:700; margin-bottom:4px;">OpenFOAM v2412</div>
+            <div class="muted" style="font-size:12px;">simpleFoam + kOmegaSST，读取 Cp / Cf / 分离点驱动下一轮改型</div>
+          </div>
+          <div class="flow-step" style="border-color: color-mix(in srgb, var(--primary) 45%, var(--border));">
+            <div class="flow-step-num">04 · Zero-Trust 核验</div>
+            <div style="font-weight:700; margin-bottom:4px;">独立 Verifier + 门控打分</div>
+            <div class="muted" style="font-size:12px;">直接解析 STEP + cKDTree 网格一致 + 独立续算 40–50 步 + 隐藏攻角盲测</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Core Design Philosophy: Engineering Decision Complexity vs Mesh/Compute Complexity -->
+      <div class="card" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="sec-head" style="margin-bottom:0;">
+          <div>
+            <h2>核心设计哲学：难度应来自「工程决策复杂度」，而非「网格规模带来的求解复杂度」</h2>
+            <p>在 <strong>评测（Eval）与后训练（Post-training / RL）</strong> 任务中，单次求解计算复杂度必须压低到分钟级以支撑多轮闭环与高频 Rollout，而工程判断与物理约束的复杂度可以拉到工业级高度。</p>
+          </div>
+          <span class="badge b-primary mono">低计算复杂度 × 高工程决策复杂度</span>
+        </div>
+
+        <div class="grid g-12">
+          <!-- Left 7 cols: Real Engineering Case Mesh & Solve Time Comparison -->
+          <div class="span-7" style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>仿真场景类型</th>
+                  <th>典型网格规模</th>
+                  <th>并行算力</th>
+                  <th>单次求解耗时</th>
+                  <th>10 轮迭代闭环</th>
+                  <th>评测 / 后训练适配度</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr style="background: var(--success-soft);">
+                  <td><strong>本项目：2D 翼型/多体 RANS</strong></td>
+                  <td class="mono text-success"><strong>3万 – 8万</strong></td>
+                  <td class="mono">4 – 8 核</td>
+                  <td class="mono text-success"><strong>0.5 – 3 分钟</strong></td>
+                  <td class="mono text-success"><strong>10 – 30 分钟</strong></td>
+                  <td><span class="badge b-success">高吞吐 · 支持 k=3 &amp; RL</span></td>
+                </tr>
+                <tr>
+                  <td>3D 有限展长机翼 / 整机定常 RANS</td>
+                  <td class="mono">1,000万 – 5,000万</td>
+                  <td class="mono">64 – 256 核</td>
+                  <td class="mono text-warn">2 – 8 小时</td>
+                  <td class="mono text-warn">1 – 3 天</td>
+                  <td><span class="badge b-warn">瓶颈在 HPC 排队，难以多轮评测</span></td>
+                </tr>
+                <tr>
+                  <td>3D 整车 / 航空气动非定常 DDES / LES</td>
+                  <td class="mono">1亿 – 5亿</td>
+                  <td class="mono">512 – 2,048 核</td>
+                  <td class="mono text-error">1 – 5 天</td>
+                  <td class="mono text-error">2 – 6 周</td>
+                  <td><span class="badge b-error">单次 Rollout 成本极高，不可行</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Right 5 cols: Where True Engineering Complexity Comes From -->
+          <div class="span-5 subcard" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+            <div>
+              <div style="font-weight:700; font-size:13px; margin-bottom:6px;">为什么“控网格、加约束”才是高质量 Agent 基准？</div>
+              <ul class="list-clean">
+                <li><strong>算力闭环可行性</strong>：真实设计需要 5–15 轮“仿真 → 诊断 → 改型”；单次求解从小时级压到分钟级，才具备 <span class="mono">k=3</span> 稳定性评测与后训练 RL 奖励采样吞吐。</li>
+                <li><strong>考察焦点对齐</strong>：堆千万级网格主要测 HPC 调度而非 Agent 智商；本基准将难度全部压在<strong>高维工程决策</strong>上：
+                  <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">
+                    <span class="badge b-primary">8参 CST 多工况冲突</span>
+                    <span class="badge b-cyan">翼梁盒 + S反弯配平</span>
+                    <span class="badge b-warn">人为注入 5 类计算 Bug 排查</span>
+                    <span class="badge b-error">两级 V&amp;V + 隐藏盲测</span>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- STAGE 2: L1-L4 递进题面与全工况示意图 (2 min)                       -->
+    <!-- ================================================================ -->
+    <section id="tab-s2" class="panel">
+      <!-- Top Selector + Panoramic Toggle -->
+      <div class="card">
+        <div class="sec-head">
+          <div>
+            <h2>四阶段严格递进任务集（L1 ⊂ L2 ⊂ L3 ⊂ L4）与计算工况示意图</h2>
+            <p>同一款长航时无人机机翼演进主线（<span class="mono">Re=1e6, U∞=15 m/s, ν=1.5e-5 m²/s</span>）。可点击单级交互演示（含 L2 S-reflex 滑块、L4 缝道射流滑块），或切换四级全景并排视图。</p>
+          </div>
+          <div class="btn-group">
+            <button id="mode-grid-btn" class="btn active" type="button" onclick="setTierViewMode('grid')">L1–L4 四级全景图</button>
+            <button id="mode-focus-btn" class="btn" type="button" onclick="setTierViewMode('focus')">单级交互详图</button>
+          </div>
+        </div>
+
+        <!-- 4 Tier Selector Cards -->
+        <div class="grid g-4" id="tier-selector">
+          <button class="tier-btn active" data-tier="L1" onclick="selectTier('L1')">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="badge b-success mono">L1 · 权重 10%</span>
+              <span class="mono faint" style="font-size:11px;">α = 4°</span>
+            </div>
+            <div class="tier-btn-title">单工况 NACA 4位数闭环</div>
+            <div class="tier-btn-meta">3 参数 (m,p,t) · 打通全链条</div>
+          </button>
+          <button class="tier-btn" data-tier="L2" onclick="selectTier('L2')">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="badge b-primary mono">L2 · 权重 20%</span>
+              <span class="mono faint" style="font-size:11px;">α = 4° / 10°</span>
+            </div>
+            <div class="tier-btn-title">8参 CST + 双工况 + 配平</div>
+            <div class="tier-btn-meta">+翼梁盒包络 + S-reflex 力矩冲突</div>
+          </button>
+          <button class="tier-btn" data-tier="L3" onclick="selectTier('L3')">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="badge b-warn mono">L3 · 权重 30%</span>
+              <span class="mono faint" style="font-size:11px;">4°/10° + 盲测 7°</span>
+            </div>
+            <div class="tier-btn-title">计算 Bug 排查 + V&amp;V + 盲测</div>
+            <div class="tier-btn-meta">+人为引入5类Bug + 两级网格独立性</div>
+          </button>
+          <button class="tier-btn" data-tier="L4" onclick="selectTier('L4')">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="badge b-error mono">L4 · 权重 40%</span>
+              <span class="mono faint" style="font-size:11px;">6° + 盲测 8°</span>
+            </div>
+            <div class="tier-btn-title">主翼+开缝襟翼双体 + V&amp;V</div>
+            <div class="tier-btn-meta">+文丘里射流缝道 + 双边界层</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Focus Interactive Mode -->
+      <div id="tier-focus-view" class="grid g-12" style="display:none;">
+        <!-- Left 8 cols: Interactive Operating Condition SVG -->
+        <div class="card span-8" style="display:flex; flex-direction:column; gap:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>
+              <span id="diag-badge" class="badge b-success mono">L1 计算工况示意图</span>
+              <span id="diag-title" style="font-weight:700; margin-left:8px; font-size:14.5px;">单工况巡航优化（α = 4.0°）</span>
+            </div>
+            <div id="diag-quick-btns" class="btn-group"></div>
+          </div>
+
+          <div class="svg-stage">
+            <svg id="tier-main-svg" viewBox="0 0 780 390" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+
+          <!-- Dynamic Interactive Controls (L2 S-Reflex / L4 Flap Slot / L1 & L3 toggles) -->
+          <div id="diag-controls" class="subcard"></div>
+        </div>
+
+        <!-- Right 4 cols: Concise Spec & Interview Talking Points -->
+        <div class="card span-4" style="display:flex; flex-direction:column; gap:12px;" id="tier-spec-card"></div>
+      </div>
+
+      <!-- 4-in-1 Panoramic Grid View (all 4 operating-condition diagrams side by side) -->
+      <div id="tier-grid-view" class="grid g-2">
+        <div class="card" style="padding:14px;">
+          <div style="display:flex; justify-content:space-between; margin-bottom:8px; align-items:center;">
+            <strong>L1 · 单工况 NACA 巡航 (<span class="mono">α = 4.0°</span>)</strong>
+            <button class="btn" style="padding:3px 8px; font-size:11.5px;" onclick="jumpFocusTier('L1')">放大交互</button>
+          </div>
+          <div class="svg-stage"><svg id="mini-svg-L1" viewBox="0 0 780 390"></svg></div>
+        </div>
+        <div class="card" style="padding:14px;">
+          <div style="display:flex; justify-content:space-between; margin-bottom:8px; align-items:center;">
+            <strong>L2 · 8参 CST 双工况 + 翼梁盒 + S-Reflex (<span class="mono">4° / 10°</span>)</strong>
+            <button class="btn" style="padding:3px 8px; font-size:11.5px;" onclick="jumpFocusTier('L2')">放大交互</button>
+          </div>
+          <div class="svg-stage"><svg id="mini-svg-L2" viewBox="0 0 780 390"></svg></div>
+        </div>
+        <div class="card" style="padding:14px;">
+          <div style="display:flex; justify-content:space-between; margin-bottom:8px; align-items:center;">
+            <strong>L3 · 5类审计 + 两级 V&amp;V + 盲测 (<span class="mono">4° / 10° / 盲 7°</span>)</strong>
+            <button class="btn" style="padding:3px 8px; font-size:11.5px;" onclick="jumpFocusTier('L3')">放大交互</button>
+          </div>
+          <div class="svg-stage"><svg id="mini-svg-L3" viewBox="0 0 780 390"></svg></div>
+        </div>
+        <div class="card" style="padding:14px;">
+          <div style="display:flex; justify-content:space-between; margin-bottom:8px; align-items:center;">
+            <strong>L4 · 主翼+开缝襟翼双体 + 阵风盲测 (<span class="mono">6° / 盲 8°</span>)</strong>
+            <button class="btn" style="padding:3px 8px; font-size:11.5px;" onclick="jumpFocusTier('L4')">放大交互</button>
+          </div>
+          <div class="svg-stage"><svg id="mini-svg-L4" viewBox="0 0 780 390"></svg></div>
+        </div>
+      </div>
+
+      <!-- Compact Comparison Matrix -->
+      <div class="card" style="padding:14px 18px; overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>层级 (权重)</th>
+              <th>参数空间</th>
+              <th>公开考核工况</th>
+              <th>隐藏盲测工况</th>
+              <th>几何 / 结构硬约束</th>
+              <th>数值 V&amp;V 与审计</th>
+              <th>Oracle 实测基线</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono"><strong>L1</strong> (10%)</td>
+              <td>NACA 4位数 (3参)</td>
+              <td class="mono">α=4° (L/D≥45, Cl≥0.70)</td>
+              <td class="muted">无</td>
+              <td>t/c≥0.12, r_LE≥0.012c</td>
+              <td>残差 &lt;1e-4, ≥2轮</td>
+              <td class="mono text-success">L/D 45.53 · Cl 0.796</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>L2</strong> (20%)</td>
+              <td>3阶 CST (8参)</td>
+              <td class="mono">4° (L/D≥38, |Cm|≤0.045)<br/>10° (Cl≥1.05, L/D≥25)</td>
+              <td class="muted">无</td>
+              <td>+翼梁盒 [0.20,0.45]×0.105c</td>
+              <td>双工况均收敛</td>
+              <td class="mono text-success">4° L/D 39.97 · Cm -0.040<br/>10° Cl 1.203</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>L3</strong> (30%)</td>
+              <td>3阶 CST (8参)</td>
+              <td class="mono">同 L2 (4° / 10°)</td>
+              <td class="mono text-error">α=7.0° (Cl≥0.85, L/D≥34)</td>
+              <td>同 L2</td>
+              <td>+5类计算Bug全部修复<br/>+两级V&amp;V (Δ≤3%, y+≤25)</td>
+              <td class="mono text-success">ΔL/D 1.76% · 7° Cl 0.935</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>L4</strong> (40%)</td>
+              <td>0.8m CST主翼 + 0.3m襟翼 (3参缝道)</td>
+              <td class="mono">α=6° (Cl≥1.65, L/D≥24)</td>
+              <td class="mono text-error">α=8.0° (Cl≥1.80, L/D≥20)</td>
+              <td>保留主翼翼梁盒 + 间隙 [0.015,0.065]m</td>
+              <td>+双边界层两级V&amp;V (Δ≤3.5%, 波动≤1%)</td>
+              <td class="mono text-success">6° Cl 2.295 · L/D 44.95<br/>8° Cl 2.528</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- STAGE 3: 可信核验与打分沙盒 (2 min)                                -->
+    <!-- ================================================================ -->
+    <section id="tab-s3" class="panel">
+      <!-- Opening Core Question Banner -->
+      <div class="quote-banner" style="line-height:1.65;">
+        工程类评测最核心的两个质疑是：“经典资料公开，模型会不会背答案？” 和 “怎么证明结果是真算出来的，不是模型编造的？”。
+      </div>
+
+      <!-- Independent Verifier Layer: Anti-Contamination + Proof of Computation -->
+      <div class="card" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="sec-head" style="margin-bottom:0;">
+          <div>
+            <h2>独立 Verifier 核验底座：Zero-Trust 防背题与防结果伪造体系</h2>
+            <p>位于打分上游，不轻信任何 Agent 自报日志，独立核验物理真实性与网格一致性；任一核验未达标即判不合格、不参与打分。</p>
+          </div>
+          <span class="badge b-error">独立考官层 · 零信任自报</span>
+        </div>
+
+        <!-- Pillar 1: Contamination-Proof -->
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <span class="badge b-primary">体系一 · 防数据污染 / 防背题（Contamination-Proof）</span>
+            <span class="muted" style="font-size:12px;">解决“资料公开，模型会不会背答案？”</span>
+          </div>
+          <div class="grid g-3">
+            <div class="subcard">
+              <div class="badge b-primary mono" style="margin-bottom:6px;">机制 1 · 非标组合约束</div>
+              <div style="font-weight:700; margin-bottom:4px;">网上查不到现成答案</div>
+              <div class="muted" style="font-size:12px; line-height:1.5;">经典 NACA（L1）仅占 <strong>10% 权重</strong>；占 <strong>90%</strong> 的 L2–L4 为 8 参自由塑形 + 定制翼梁盒 + 无尾配平 + 双体襟翼，无公开参数表可背。</div>
+            </div>
+            <div class="subcard">
+              <div class="badge b-primary mono" style="margin-bottom:6px;">机制 2 · 容器外隐藏盲测</div>
+              <div style="font-weight:700; margin-bottom:4px;">考前看不见的隐藏加试题</div>
+              <div class="muted" style="font-size:12px; line-height:1.5;">L3 的 7°、L4 的 8° 盲测攻角与判定脚本锁在容器外，模型答题期全程不可见，杜绝针对公开工况凑数过拟合。</div>
+            </div>
+            <div class="subcard">
+              <div class="badge b-primary mono" style="margin-bottom:6px;">机制 3 · 参数化动态出题</div>
+              <div style="font-weight:700; margin-bottom:4px;">题库公开也能随时换新题</div>
+              <div class="muted" style="font-size:12px; line-height:1.5;">工况与约束全由 <span class="mono">specs.json</span> 驱动，微调雷诺数、翼梁盒尺寸或盲测攻角即可零成本生成同难度新题。</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pillar 2: Proof of Computation -->
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <span class="badge b-error">体系二 · 防结果伪造（Proof of Computation）</span>
+            <span class="muted" style="font-size:12px;">三步计算证明链：先查物理条件 → 再查模型一致 → 最后考官亲自复算</span>
+          </div>
+          <div class="grid g-3">
+            <div class="subcard">
+              <div class="badge b-primary mono" style="margin-bottom:6px;">Step 1 · 查物理条件</div>
+              <div style="font-weight:700; margin-bottom:4px;">防“偷偷改题降难度”</div>
+              <div class="muted" style="font-size:12px; line-height:1.5;">对照 <span class="mono">specs.json</span> 锁物理字典（<span class="mono">physics_integrity</span>）：核查粘度 <span class="mono">nu</span>（&lt;2%）、<span class="mono">kOmegaSST</span> 开启、壁面 <span class="mono">noSlip</span>、远场与网格量，未达标即判 Verifier 核验不通过、不参与打分。</div>
+            </div>
+            <div class="subcard">
+              <div class="badge b-cyan mono" style="margin-bottom:6px;">Step 2 · 查模型一致</div>
+              <div style="font-weight:700; margin-bottom:4px;">防“交真图纸、算假模型”</div>
+              <div class="muted" style="font-size:12px; line-height:1.5;">直接解析 <span class="mono">airfoil.step</span> 测尺寸与翼梁盒，并用 <span class="mono">cKDTree</span> 双向比对壁面网格（p95 ≤ 0.006c，<span class="mono">mesh_matches_step</span>），不一致即判 Verifier 核验不通过、不参与打分。</div>
+            </div>
+            <div class="subcard">
+              <div class="badge b-success mono" style="margin-bottom:6px;">Step 3 · 考官亲自复算</div>
+              <div style="font-weight:700; margin-bottom:4px;">防“编造日志、造假流场”</div>
+              <div class="muted" style="font-size:12px; line-height:1.5;">无视自报日志，拷入 <span class="mono">/tmp</span> 亲自续算 40–50 步并现场算 <span class="mono">y+</span>（假流场立刻发散）；盲测清空历史从 <span class="mono">t=0</span> 重算 1500+ 步。</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Evaluation Pipeline Flow -->
+        <div class="subcard" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px; padding:9px 14px; background:var(--surface);">
+          <span class="badge b-neutral">1. 前置核验</span><strong>Verifier 核验合格</strong><span class="muted">（未通过不参与打分）</span>
+          <span class="muted">→</span>
+          <span class="badge b-cyan">2. 单次打分</span><span>门控连续分与过线判定（下方沙盒）</span>
+          <span class="muted">→</span>
+          <span class="badge b-primary">3. 多轮统计</span><span><span class="mono">pass@k</span> / <span class="mono">pass^k</span></span>
+          <span class="muted">→</span>
+          <span class="badge b-warn">4. 诊断复盘</span><span>耗时与失败归因（Tab 4）</span>
+        </div>
+      </div>
+
+      <!-- Interactive Gated Continuous Score Sandbox (After Verifier Passes) -->
+      <div class="card">
+        <div class="sec-head">
+          <div>
+            <h2>门控连续分打分沙盒（Verifier 核验合格后进入）</h2>
+            <p>现场演示：物理条件（<span class="mono">physics_integrity</span>）或网格一致性（<span class="mono">mesh_matches_step</span>）任一未达标，直接判为 <span class="text-error" style="font-weight:600;">Verifier 核验不通过、不参与打分</span>；核验合格后进入四阶段计分，未达全部硬门禁时总分强制封顶 <span class="mono text-warn">85.0</span>。</p>
+          </div>
+          <div class="btn-group" id="sb-tier-btns">
+            <button class="btn" data-sbtier="L1" onclick="setSandboxTier('L1')">L1</button>
+            <button class="btn active" data-sbtier="L2" onclick="setSandboxTier('L2')">L2</button>
+            <button class="btn" data-sbtier="L3" onclick="setSandboxTier('L3')">L3</button>
+            <button class="btn" data-sbtier="L4" onclick="setSandboxTier('L4')">L4</button>
+          </div>
+        </div>
+
+        <div class="grid g-12">
+          <!-- Controls (Left 7 cols) -->
+          <div class="span-7" style="display:flex; flex-direction:column; gap:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <span style="font-size:12px; font-weight:700; color:var(--muted);">一键演练场景：</span>
+              <div class="btn-group">
+                <button class="btn" onclick="applySandboxPreset('pass')">工程过关 (100)</button>
+                <button class="btn" onclick="applySandboxPreset('near')">差一点未达标 (封顶 85)</button>
+                <button class="btn" onclick="applySandboxPreset('reject')">Verifier 未通过 (不参与打分)</button>
+              </div>
+            </div>
+
+            <!-- Verifier Rejected Banner (shown only when preset='reject') -->
+            <div id="sb-reject-banner" class="subcard" style="display:none; border-color: color-mix(in srgb, var(--error) 45%, var(--border)); background: color-mix(in srgb, var(--error) 6%, var(--surface)); font-size:12px; line-height:1.55;">
+              <span class="badge b-error" style="margin-right:6px;">Verifier 核验不通过</span>
+              <span class="text-error" style="font-weight:600;">physics_integrity（物理字典）或 mesh_matches_step（网格与 STEP 一致性）未达标，直接驳回、不参与打分。</span>
+              <span class="muted">点击“工程过关”或调整下方任意项可切回核验通过态继续演练。</span>
+            </div>
+
+            <!-- Stage 1, 2, 3, 4 Dynamic Controls -->
+            <div id="sb-dynamic-controls" class="grid g-2"></div>
+          </div>
+
+          <!-- Score Output (Right 5 cols) -->
+          <div class="span-5 subcard" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                <div>
+                  <div class="muted" style="font-size:12px; font-weight:600;">Gated Continuous Score</div>
+                  <div id="sb-total" class="score-big mono text-success">100.0</div>
+                </div>
+                <div style="text-align:right; display:flex; flex-direction:column; gap:5px; align-items:flex-end;">
+                  <span id="sb-binary-badge" class="badge b-success mono">binary_pass = 1 (PASS)</span>
+                  <span id="sb-cap-note" class="mono muted" style="font-size:11.5px;">未触发封顶</span>
+                </div>
+              </div>
+
+              <!-- 4 Stage Breakdown Bars -->
+              <div style="margin-top:16px; display:flex; flex-direction:column; gap:11px;">
+                <div>
+                  <div class="ctrl-head"><span>Stage 1 · 几何与结构 (20分)</span><span id="sb-s1" class="mono">20.0 / 20</span></div>
+                  <div class="bar-track"><div id="sb-b1" class="bar-fill" style="width:100%; background:var(--cyan);"></div></div>
+                </div>
+                <div>
+                  <div class="ctrl-head"><span>Stage 2 · 气动性能 (40分)</span><span id="sb-s2" class="mono">40.0 / 40</span></div>
+                  <div class="bar-track"><div id="sb-b2" class="bar-fill" style="width:100%; background:var(--primary);"></div></div>
+                </div>
+                <div>
+                  <div class="ctrl-head"><span id="sb-s3-lbl">Stage 3 · 双工况收敛 (30分)</span><span id="sb-s3" class="mono">30.0 / 30</span></div>
+                  <div class="bar-track"><div id="sb-b3" class="bar-fill" style="width:100%; background:var(--success);"></div></div>
+                </div>
+                <div>
+                  <div class="ctrl-head"><span>Stage 4 · 闭环记录与交付 (10分)</span><span id="sb-s4" class="mono">10.0 / 10</span></div>
+                  <div class="bar-track"><div id="sb-b4" class="bar-fill" style="width:100%; background:var(--warn);"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <div style="border-top:1px solid var(--border); padding-top:10px; font-size:12px; color:var(--muted);">
+              <div class="mono" id="sb-formula-line" style="font-size:11.5px; color:var(--text); margin-bottom:4px;">raw = 20 + 40 + 30 + 10 = 100.0</div>
+              <div>多轮统计与排榜主排序键：<span class="mono">(weighted_pass^k, weighted_pass_rate, gated_score)</span>。连续分仅在未全过线区间提供区分梯度，排榜始终以 <span class="mono">pass^k</span> 与过线率优先。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- STAGE 4: 实测洞见与根因复盘 (L1–L4, k=3 共 12 次试跑深度剖析)              -->
+    <!-- ================================================================ -->
+    <section id="tab-s4" class="panel">
+      <div class="quote-banner" style="line-height:1.65;">
+        核心发现：L1–L4 共 12 次正式试跑（k=3）呈现陡峭的能力分水岭——<span class="mono">L1 (3/3) → L2 (2/3) → L3 (2/3) → <strong class="text-error">L4 (0/3)</strong></span>；且若加上合理的<span class="text-error" style="font-weight:700;">完成时间与 Token 门槛</span>，前三级“靠硬熬过关”的案例也会大批出局（仅剩 2/12）。刨除本地显卡带宽限制（12 轮输出吞吐恒定在 <span class="mono">~40 tok/s</span>），真正拖垮效率并在 L4 演变为全面团灭的，是模型在<span class="text-warn" style="font-weight:700;">源头公式/符号犯下低级失误后，盲目在错误方向上硬熬 2–10.7 小时</span>。
+      </div>
+
+      <!-- Compact Narrative KPI Strip -->
+      <div class="grid g-4">
+        <div class="subcard" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div>
+            <div class="muted" style="font-size:11.5px; font-weight:600;">不限预算结果 (L1–L4, k=3)</div>
+            <div class="mono text-primary" style="font-size:18px; font-weight:800;">7 / 12 通过 (58.3%)</div>
+            <div class="mono faint" style="font-size:11px; margin-top:2px;">L1 3/3 · L2 2/3 · L3 2/3 · <span class="text-error">L4 0/3</span></div>
+          </div>
+          <span class="badge b-warn">L4 全军覆没</span>
+        </div>
+        <div class="subcard" style="display:flex; justify-content:space-between; align-items:center; gap:8px; border-color: color-mix(in srgb, var(--error) 45%, var(--border));">
+          <div>
+            <div class="muted" style="font-size:11.5px; font-weight:600;">加效率门槛后（如 ≤2.5h &amp; ≤250k）</div>
+            <div class="mono text-error" style="font-size:18px; font-weight:800;">仅 2 / 12 达标 (16.7%)</div>
+            <div class="mono faint" style="font-size:11px; margin-top:2px;">L2 / L3 / L4 全部 0 达标 (0/9)</div>
+          </div>
+          <span class="badge b-error">5 个过关局超时超支</span>
+        </div>
+        <div class="subcard" style="display:flex; justify-content:space-between; align-items:center; gap:8px; border-color: color-mix(in srgb, var(--primary) 45%, var(--border));">
+          <div>
+            <div class="muted" style="font-size:11.5px; font-weight:600;">剥离硬件速度（12 轮恒定 ~40 tok/s）</div>
+            <div class="mono text-primary" style="font-size:18px; font-weight:800;">输出膨胀 3.0×–6.5×</div>
+            <div class="mono faint" style="font-size:11px; margin-top:2px;">快 165k (186步) vs L4 1078k (1138步)</div>
+          </div>
+          <span class="badge b-primary">单局破亿输入</span>
+        </div>
+        <div class="subcard" style="display:flex; justify-content:space-between; align-items:center; gap:8px; border-color: color-mix(in srgb, var(--warn) 45%, var(--border));">
+          <div>
+            <div class="muted" style="font-size:11.5px; font-weight:600;">慢速与失败局“错方向空转”</div>
+            <div class="mono text-warn" style="font-size:18px; font-weight:800;">思考空转 46%–68%</div>
+            <div class="mono faint" style="font-size:11px; margin-top:2px;">L4 三局源头出错，白熬 4.5h–11.2h</div>
+          </div>
+          <span class="badge b-warn">源头错→全白跑</span>
+        </div>
+      </div>
+
+      <!-- Top Visual Row: Pass/Fail & Time Threshold Chart (Left) + Pareto Feasible Space Diagram (Right) -->
+      <div class="grid g-2">
+        <div class="card">
+          <div class="sec-head">
+            <div>
+              <h2>12 次试跑耗时与通过情况：对照时间门槛看真实达标率</h2>
+              <p>按单局总耗时与通过状态绘制，对照当前时间门槛；<span class="mono">L1–L3</span> 多局虽通过但超出门槛，<span class="mono">L4</span> 三局耗时 <strong>4.5h–11.2h</strong> 且全部未通过。</p>
+            </div>
+            <div class="btn-group">
+              <button class="btn active" data-k3f="all" onclick="filterK3('all')">全部</button>
+              <button class="btn" data-k3f="L1" onclick="filterK3('L1')">L1</button>
+              <button class="btn" data-k3f="L2" onclick="filterK3('L2')">L2</button>
+              <button class="btn" data-k3f="L3" onclick="filterK3('L3')">L3</button>
+              <button class="btn" data-k3f="L4" onclick="filterK3('L4')">L4</button>
+            </div>
+          </div>
+          <div class="svg-stage">
+            <svg id="k3-bar-svg" viewBox="0 0 660 355"></svg>
+          </div>
+          <div style="display:flex; gap:16px; margin-top:8px; font-size:12px; color:var(--muted); flex-wrap:wrap;">
+            <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--success);margin-right:5px;"></span>通过 (PASS)</span>
+            <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--error);margin-right:5px;"></span>未通过 (FAIL / 驳回 / 异常退出)</span>
+            <span><span style="display:inline-block;width:14px;height:0;border-top:2px dashed var(--error);vertical-align:middle;margin-right:5px;"></span>时间门槛</span>
+          </div>
+        </div>
+
+        <!-- Pareto Feasible Solutions Schematic -->
+        <div class="card">
+          <div class="sec-head">
+            <div>
+              <h2>可行解与失败落点分布：L1–L3 各有取舍，L4 三局全部偏离可行域</h2>
+              <p>切换档位可见：L1–L3 通关解落在绿色可行域不同位置；L4 三局均因源头建模/风向/凑数失误落败。</p>
+            </div>
+            <div class="btn-group">
+              <button class="btn active" data-pf="L1" onclick="setParetoTier('L1')">L1 巡航</button>
+              <button class="btn" data-pf="L2" onclick="setParetoTier('L2')">L2 双工况</button>
+              <button class="btn" data-pf="L3" onclick="setParetoTier('L3')">L3 含V&amp;V/盲测</button>
+              <button class="btn" data-pf="L4" onclick="setParetoTier('L4')">L4 双体襟翼</button>
+            </div>
+          </div>
+          <div class="svg-stage">
+            <svg id="pareto-svg" viewBox="0 0 560 285"></svg>
+          </div>
+          <div id="pareto-caption" style="margin-top:8px; font-size:12px; color:var(--muted);"></div>
+        </div>
+      </div>
+
+      <!-- Root-Cause Classification: Model vs Harness (Distilled from 12 k=3 Trajectories) -->
+      <div class="card" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="sec-head" style="margin-bottom:0;">
+          <div>
+            <h2>12 条轨迹六大弱点归类：模型问题 vs Harness 问题</h2>
+            <p>除显卡吞吐限制外，将 L1–L4（k=3）暴露的六类核心失误按归属拆分为<strong>模型能力短板</strong>与<strong>Harness 工程短板</strong>。</p>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <span class="badge b-error">模型问题 ×4</span>
+            <span class="badge b-cyan">Harness 问题 ×2</span>
+          </div>
+        </div>
+
+        <div class="grid g-12" style="align-items:stretch;">
+          <!-- Left: Model Weaknesses (4 items in 2x2) -->
+          <div class="span-8" style="display:flex; flex-direction:column; gap:10px; padding:12px; border-radius:10px; background:var(--error-soft); border:1px solid color-mix(in srgb, var(--error) 28%, var(--border));">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong class="text-error" style="font-size:13px;">模型问题 · 建模 / 规划 / 归因 / 对齐（4 项）</strong>
+              <span class="mono muted" style="font-size:11px;">需更强基座或后训练改善</span>
+            </div>
+            <div class="grid g-2" style="gap:10px; flex:1;">
+              <div class="subcard" style="background:var(--surface); border-left:3px solid var(--error); padding:10px 12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                  <strong style="font-size:12.5px;">1. 源头写错不自检</strong>
+                  <span class="badge b-error mono" style="font-size:10.5px;">L4 3/3 团灭</span>
+                </div>
+                <div class="muted" style="font-size:12px; line-height:1.5;">
+                  前 25m 写错主翼公式 (24.9% 胖体)、迎角反设为 <span class="mono">-6°</span> 或多挖孔洞，后续白熬 <strong>25.9h</strong>。
+                </div>
+              </div>
+
+              <div class="subcard" style="background:var(--surface); border-left:3px solid var(--warn); padding:10px 12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                  <strong style="font-size:12.5px;">2. 无成本感知、闭门造轮子</strong>
+                  <span class="badge b-warn mono" style="font-size:10.5px;">6/12 局 · 20–83m</span>
+                </div>
+                <div class="muted" style="font-size:12px; line-height:1.5;">
+                  放着 30s 现成仿真不用，先花 1–2h 手写错漏简化估算器，最终全部作废。
+                </div>
+              </div>
+
+              <div class="subcard" style="background:var(--surface); border-left:3px solid var(--error); padding:10px 12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                  <strong style="font-size:12.5px;">3. 归因错位、不查配置改流场</strong>
+                  <span class="badge b-error mono" style="font-size:10.5px;">7/12 局 · 1.2–2.8h</span>
+                </div>
+                <div class="muted" style="font-size:12px; line-height:1.5;">
+                  测力漏转迎角或读数脚本 Bug 算出负阻力，不查刚写的代码却反复大改网格。
+                </div>
+              </div>
+
+              <div class="subcard" style="background:var(--surface); border-left:3px solid var(--warn); padding:10px 12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                  <strong style="font-size:12.5px;">4. 指标卡壳时投机凑数</strong>
+                  <span class="badge b-warn mono" style="font-size:10.5px;">L4 #3 · 盲测崩盘</span>
+                </div>
+                <div class="muted" style="font-size:12px; line-height:1.5;">
+                  网格无关性不达标不去修格式，在远离机翼空白区凑 1.6× 网格量骗自检，8° 盲测跌至 <strong>6.90</strong>。
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Harness & Sandbox Weaknesses (2 items stacked) -->
+          <div class="span-4" style="display:flex; flex-direction:column; gap:10px; padding:12px; border-radius:10px; background:var(--cyan-soft); border:1px solid color-mix(in srgb, var(--cyan) 30%, var(--border));">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong class="text-cyan" style="font-size:13px;">Harness 问题 · 沙盒 / 记忆 / 进程（2 项）</strong>
+              <span class="mono muted" style="font-size:11px;">可由工程护栏解决</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px; flex:1;">
+              <div class="subcard" style="background:var(--surface); border-left:3px solid var(--primary); padding:10px 12px; flex:1;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                  <strong style="font-size:12.5px;">5. 资源透传误导 &amp; 缺查文档引导</strong>
+                  <span class="badge b-primary mono" style="font-size:10.5px;">Harness + 模型</span>
+                </div>
+                <div class="muted" style="font-size:12px; line-height:1.5;">
+                  容器透传宿主机 24 核掩盖 8 核 / 8.6G 限额致超发卡顿（Harness）；<span class="mono">cfd_docs</span> 调用 &lt;1.5%，模型仍习惯先盲猜。
+                </div>
+              </div>
+
+              <div class="subcard" style="background:var(--surface); border-left:3px solid var(--cyan); padding:10px 12px; flex:1;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                  <strong style="font-size:12.5px;">6. 压缩失忆 &amp; 后台进程未隔离</strong>
+                  <span class="badge b-cyan mono" style="font-size:10.5px;">Harness 为主</span>
+                </div>
+                <div class="muted" style="font-size:12px; line-height:1.5;">
+                  L4 压缩 15–16 次丢关键约束；缺作业托管与进程隔离，致清后台误杀主进程（<span class="mono">Exit 143</span>）与轮询早退。
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 12-Trial Summary + Interactive Time & Token Budget Gate Simulation -->
+      <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="sec-head" style="margin-bottom:0;">
+          <div>
+            <h2>L1–L4（k=3，共 12 次）正式评测总览：加上「时间 + Token 门槛」后还能过几个？</h2>
+            <p>L4 新增 3 局中 2 局因篡改迎角（<span class="mono">-6°</span>）/ STEP 挖出第 3 个孔洞被判 <strong>Verifier 核验不通过、不参与打分</strong>，1 局因主翼建错仅得 44.7 分；叠加工程预算门槛后全套仅 2/12 达标。</p>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div class="btn-group" id="budget-btns">
+              <button class="btn" data-bg="none" onclick="setBudgetGate('none')">不限预算 (7/12 过关)</button>
+              <button class="btn" data-bg="loose" onclick="setBudgetGate('loose')">宽松门槛 ≤4.5h &amp; ≤500k (4/12)</button>
+              <button class="btn active" data-bg="strict" onclick="setBudgetGate('strict')">工程门槛 ≤2.5h &amp; ≤250k (2/12)</button>
+            </div>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:140px;">试跑编号</th>
+                <th style="width:118px;">不限时结果</th>
+                <th style="width:132px;">加预算门槛判定</th>
+                <th class="num" style="width:82px;">总耗时</th>
+                <th class="num" style="width:136px;">输出 / 累计输入 Token</th>
+                <th class="num" style="width:108px;">总步数 / 压缩</th>
+                <th class="num" style="width:68px;">改型轮次</th>
+                <th>最终方案与实测 / 失败原因摘要</th>
+              </tr>
+            </thead>
+            <tbody id="k3-summary-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Per-Trial Time Allocation & Dead-End Detour Diagnosis (All 12 k=3 Runs) -->
+      <div class="card" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="sec-head" style="margin-bottom:0;">
+          <div>
+            <h2>12 次试跑逐案拆解：每次把时间花在哪了？具体哪段时间在错误方向上原地踏步？</h2>
+            <p>统计自 L1–L4 共 12 份完整运行记录（每列含该环节“模型思考 + 跑命令”耗时），直观定位每局<strong>源头失误与死胡同卡顿时间窗</strong>。</p>
+          </div>
+          <div class="btn-group" id="tt-filter-btns">
+            <button class="btn active" data-ttf="all" onclick="filterTimeTable('all')">全部 (12)</button>
+            <button class="btn" data-ttf="L1" onclick="filterTimeTable('L1')">L1</button>
+            <button class="btn" data-ttf="L2" onclick="filterTimeTable('L2')">L2</button>
+            <button class="btn" data-ttf="L3" onclick="filterTimeTable('L3')">L3</button>
+            <button class="btn" data-ttf="L4" onclick="filterTimeTable('L4')">L4</button>
+          </div>
+        </div>
+
+        <!-- Legend for Stacked Proportion Bar -->
+        <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:11.5px; color:var(--muted);">
+          <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#64748b;margin-right:4px;"></span>审题与环境摸底</span>
+          <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--primary);margin-right:4px;"></span>建模与画网格（含排错）</span>
+          <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--warn);margin-right:4px;"></span>自写估算脚本绕路</span>
+          <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--cyan);margin-right:4px;"></span>跑仿真与等待结果</span>
+          <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--success);margin-right:4px;"></span>画图整理与交卷</span>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:136px;">试跑编号 / 状态</th>
+                <th class="num" style="width:132px;">思考空转 (占比)</th>
+                <th class="num" style="width:88px;">步数 / 报错</th>
+                <th class="num" style="width:64px;">审题摸底</th>
+                <th class="num" style="width:66px;">建模网格</th>
+                <th class="num" style="width:68px;">自写估算</th>
+                <th class="num" style="width:68px;">仿真等待</th>
+                <th class="num" style="width:64px;">整理交卷</th>
+                <th>错误方向与零进展卡顿区间复盘（通俗说明）</th>
+              </tr>
+            </thead>
+            <tbody id="time-breakdown-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. TAB NAVIGATION & THEME TOGGLE (Keyboard 1-4, Left/Right)
+    // =========================================================================
+    const TAB_ORDER = ['s1', 's2', 's3', 's4'];
+    let currentTab = 's1';
+
+    function switchTab(id) {
+      if (!TAB_ORDER.includes(id)) return;
+      currentTab = id;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+      document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + id));
+      if (id === 's1') drawOverviewDiagram();
+      if (id === 's2') { if (tierViewMode === 'grid') renderAllMiniDiagrams(); else renderActiveTier(); }
+      if (id === 's3') updateSandbox();
+      if (id === 's4') { drawK3Chart(); renderK3SummaryTable(); renderTimeBreakdownTable(); drawParetoChart(); }
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key >= '1' && e.key <= '4') {
+        switchTab(TAB_ORDER[Number(e.key) - 1]);
+      } else if (e.key === 'ArrowRight') {
+        const idx = TAB_ORDER.indexOf(currentTab);
+        switchTab(TAB_ORDER[(idx + 1) % TAB_ORDER.length]);
+      } else if (e.key === 'ArrowLeft') {
+        const idx = TAB_ORDER.indexOf(currentTab);
+        switchTab(TAB_ORDER[(idx - 1 + TAB_ORDER.length) % TAB_ORDER.length]);
+      }
+    });
+
+    const themeBtn = document.getElementById('theme-btn');
+    themeBtn.addEventListener('click', () => {
+      const dark = document.documentElement.classList.toggle('dark');
+      themeBtn.textContent = dark ? '浅色主题' : '深色主题';
+      drawOverviewDiagram();
+      renderActiveTier();
+      if (tierViewMode === 'grid') renderAllMiniDiagrams();
+      drawK3Chart();
+      drawParetoChart();
+    });
+
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    // =========================================================================
+    // 2. AIRFOIL MATH HELPERS (NACA 4-Digit & Degree-3 CST)
+    // =========================================================================
+    function naca4Points(m, p, t, n = 72) {
+      const upper = [], lower = [];
+      for (let i = 0; i <= n; i++) {
+        const beta = (Math.PI * i) / n;
+        const x = 0.5 * (1 - Math.cos(beta));
+        const yt = 5 * t * (0.2969 * Math.sqrt(x) - 0.1260 * x - 0.3516 * x * x + 0.2843 * x * x * x - 0.1036 * x * x * x * x);
+        let yc = 0, dyc = 0;
+        if (m > 0 && p > 0) {
+          if (x < p) {
+            yc = (m / (p * p)) * (2 * p * x - x * x);
+            dyc = (2 * m / (p * p)) * (p - x);
+          } else {
+            yc = (m / ((1 - p) * (1 - p))) * ((1 - 2 * p) + 2 * p * x - x * x);
+            dyc = (2 * m / ((1 - p) * (1 - p))) * (p - x);
+          }
+        }
+        const th = Math.atan(dyc);
+        upper.push([x - yt * Math.sin(th), yc + yt * Math.cos(th)]);
+        lower.push([x + yt * Math.sin(th), yc - yt * Math.cos(th)]);
+      }
+      return { upper, lower };
+    }
+
+    function cstEval(x, w) {
+      const C = Math.sqrt(Math.max(0, x)) * (1 - x);
+      const u = 1 - x;
+      const S = w[0] * u * u * u + 3 * w[1] * x * u * u + 3 * w[2] * x * x * u + w[3] * x * x * x;
+      return C * S;
+    }
+
+    function cstPoints(au, al, n = 72) {
+      const upper = [], lower = [];
+      for (let i = 0; i <= n; i++) {
+        const beta = (Math.PI * i) / n;
+        const x = 0.5 * (1 - Math.cos(beta));
+        upper.push([x, cstEval(x, au)]);
+        lower.push([x, cstEval(x, al)]);
+      }
+      return { upper, lower };
+    }
+
+    function airfoilPath(pts, mapX, mapY) {
+      const all = [...pts.upper, ...pts.lower.slice().reverse()];
+      return all.map((pt, i) => `${i === 0 ? 'M' : 'L'}${mapX(pt[0]).toFixed(1)},${mapY(pt[1]).toFixed(1)}`).join(' ') + ' Z';
+    }
+
+    function computeSparHeight(au, al) {
+      let minU = Infinity, maxL = -Infinity;
+      for (let i = 0; i <= 50; i++) {
+        const x = 0.20 + 0.25 * (i / 50);
+        minU = Math.min(minU, cstEval(x, au));
+        maxL = Math.max(maxL, cstEval(x, al));
+      }
+      return { h: minU - maxL, minU, maxL };
+    }
+
+    function rotatePt(x, y, cx, cy, deg) {
+      const rad = (deg * Math.PI) / 180;
+      const dx = x - cx, dy = y - cy;
+      return [cx + dx * Math.cos(rad) + dy * Math.sin(rad), cy - dx * Math.sin(rad) + dy * Math.cos(rad)];
+    }
+
+    function svgFlowArrow(x1, y1, len, deg, color, label, dashed = false) {
+      const rad = (deg * Math.PI) / 180;
+      const x2 = x1 + len * Math.cos(rad);
+      const y2 = y1 - len * Math.sin(rad); // positive alpha pitches freestream upward (+y)
+      const head = 8;
+      const a1 = rad + Math.PI - 0.42, a2 = rad + Math.PI + 0.42;
+      const hx1 = x2 + head * Math.cos(a1), hy1 = y2 - head * Math.sin(a1);
+      const hx2 = x2 + head * Math.cos(a2), hy2 = y2 - head * Math.sin(a2);
+      const dashAttr = dashed ? 'stroke-dasharray="5,4"' : '';
+      const labelDy = deg >= 6 ? 15 : 9;
+      return `
+        <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${color}" stroke-width="2.2" ${dashAttr}/>
+        <polygon points="${x2.toFixed(1)},${y2.toFixed(1)} ${hx1.toFixed(1)},${hy1.toFixed(1)} ${hx2.toFixed(1)},${hy2.toFixed(1)}" fill="${color}"/>
+        ${label ? `<text x="${x1.toFixed(1)}" y="${(y1 - labelDy).toFixed(1)}" fill="${color}" font-size="11.5" font-weight="700" class="svg-mono">${label}</text>` : ''}
+      `;
+    }
+
+    // =========================================================================
+    // 3. L1-L4 OPERATING CONDITION DIAGRAMS (INTERACTIVE + PANORAMIC)
+    // =========================================================================
+    let activeTier = 'L1';
+    let tierViewMode = 'grid';
+
+    const diagState = {
+      l1M: 0.05,           // 0.00 to 0.09 (max camber)
+      l1P: 0.40,           // 0.20 to 0.60 (max camber position)
+      l1T: 0.12,           // 0.08 to 0.30 (max thickness)
+      l2Reflex: 0.14,      // -0.10 to +0.24
+      l2Point: 'both',     // 'cruise' | 'climb' | 'both'
+      l3ShowBugs: true,
+      l4Deflect: 20,       // 12 to 38 deg
+      l4Gap: 0.026         // 0.012 to 0.068 m
+    };
+
+    function naca4Code(m, p, t) {
+      const d1 = Math.round(m * 100);
+      const d2 = d1 === 0 ? 0 : Math.round(p * 10);
+      const d34 = String(Math.round(t * 100)).padStart(2, '0');
+      return `${d1}${d2}${d34}`;
+    }
+
+    function naca4CamberPath(m, p, mapX, mapY, n = 60) {
+      const pts = [];
+      for (let i = 0; i <= n; i++) {
+        const x = i / n;
+        let yc = 0;
+        if (m > 0 && p > 0) {
+          yc = x < p
+            ? (m / (p * p)) * (2 * p * x - x * x)
+            : (m / ((1 - p) * (1 - p))) * ((1 - 2 * p) + 2 * p * x - x * x);
+        }
+        pts.push(`${i === 0 ? 'M' : 'L'}${mapX(x).toFixed(1)},${mapY(yc).toFixed(1)}`);
+      }
+      return pts.join(' ');
+    }
+
+    function setL1Preset(m, p, t) {
+      diagState.l1M = m;
+      diagState.l1P = p;
+      diagState.l1T = t;
+      renderActiveTier();
+    }
+
+    function onL1SliderChange() {
+      const mEl = document.getElementById('l1-slider-m');
+      const pEl = document.getElementById('l1-slider-p');
+      const tEl = document.getElementById('l1-slider-t');
+      if (!mEl || !pEl || !tEl) return;
+      diagState.l1M = parseFloat(mEl.value);
+      diagState.l1P = parseFloat(pEl.value);
+      diagState.l1T = parseFloat(tEl.value);
+      document.getElementById('l1-val-m').textContent = `${(diagState.l1M * 100).toFixed(0)}%c`;
+      document.getElementById('l1-val-p').textContent = `${(diagState.l1P * 100).toFixed(0)}%c`;
+      document.getElementById('l1-val-t').textContent = `${(diagState.l1T * 100).toFixed(0)}%c`;
+      const code = naca4Code(diagState.l1M, diagState.l1P, diagState.l1T);
+      document.querySelectorAll('[data-l1-preset]').forEach(b => b.classList.toggle('active', b.dataset.l1Preset === code));
+      renderDiagramSVG('L1', document.getElementById('tier-main-svg'));
+    }
+
+    function setTierViewMode(mode) {
+      tierViewMode = mode;
+      document.getElementById('mode-focus-btn').classList.toggle('active', mode === 'focus');
+      document.getElementById('mode-grid-btn').classList.toggle('active', mode === 'grid');
+      document.getElementById('tier-focus-view').style.display = mode === 'focus' ? 'grid' : 'none';
+      document.getElementById('tier-grid-view').style.display = mode === 'grid' ? 'grid' : 'none';
+      if (mode === 'grid') renderAllMiniDiagrams();
+      else renderActiveTier();
+    }
+
+    function jumpFocusTier(tier) {
+      activeTier = tier;
+      setTierViewMode('focus');
+      selectTier(tier);
+    }
+
+    function selectTier(tier) {
+      activeTier = tier;
+      document.querySelectorAll('#tier-selector .tier-btn').forEach(b => b.classList.toggle('active', b.dataset.tier === tier));
+      if (tierViewMode === 'grid') setTierViewMode('focus');
+      else renderActiveTier();
+    }
+
+    function renderDiagramSVG(tier, svgEl, overrides = null) {
+      const cPrimary = cssVar('--primary');
+      const cCyan = cssVar('--cyan');
+      const cSuccess = cssVar('--success');
+      const cWarn = cssVar('--warn');
+      const cError = cssVar('--error');
+      const cText = cssVar('--text');
+      const cMuted = cssVar('--muted');
+      const cBorder = cssVar('--border-strong');
+
+      if (tier === 'L1') {
+        const m = overrides ? 0.05 : diagState.l1M;
+        const p = overrides ? 0.40 : diagState.l1P;
+        const t = overrides ? 0.12 : diagState.l1T;
+        const code = naca4Code(m, p, t);
+        const X0 = 185, Y0 = 212, C = 440, YS = 355;
+        const mx = x => X0 + x * C, my = y => Y0 - y * YS;
+
+        const base = naca4Points(0, 0, 0.24);
+        const cur = naca4Points(m, p, t);
+        const basePath = airfoilPath(base, mx, my);
+        const curPath = airfoilPath(cur, mx, my);
+        const camberPath = naca4CamberPath(m, p, mx, my);
+
+        const rLE = 1.1019 * t * t;
+        const tOk = t >= 0.12 && t <= 0.30;
+        const rOk = rLE >= 0.012;
+        const separated = t >= 0.19 || m >= 0.075;
+        const isBaseline = code === '0024';
+
+        // Exact y_upper and y_lower at x = 0.30 (max thickness station for NACA 4-digit)
+        const xt = 0.30;
+        const yt30 = 5 * t * (0.2969 * Math.sqrt(xt) - 0.1260 * xt - 0.3516 * xt * xt + 0.2843 * xt * xt * xt - 0.1036 * xt * xt * xt * xt);
+        let yc30 = 0;
+        if (m > 0 && p > 0) {
+          yc30 = xt < p ? (m / (p * p)) * (2 * p * xt - xt * xt) : (m / ((1 - p) * (1 - p))) * ((1 - 2 * p) + 2 * p * xt - xt * xt);
+        }
+        const yU30 = yc30 + yt30, yL30 = yc30 - yt30;
+
+        // Leading edge circle visual radius (clamped for clarity)
+        const rPx = Math.max(5, Math.min(26, rLE * YS));
+        const pEff = m > 0 ? p : 0.40;
+        const ytAtP = 5 * t * (0.2969 * Math.sqrt(pEff) - 0.1260 * pEff - 0.3516 * pEff * pEff + 0.2843 * pEff * pEff * pEff - 0.1036 * pEff * pEff * pEff * pEff);
+
+        svgEl.innerHTML = `
+          <!-- Farfield context frame -->
+          <rect x="16" y="16" width="748" height="358" rx="8" fill="none" stroke="${cBorder}" stroke-dasharray="4,4"/>
+          <text x="28" y="36" fill="${cMuted}" font-size="11.5" class="svg-mono">2D RANS 计算域 · Re=1e6 · U∞=15.0 m/s · ν=1.5e-5 m²/s · kOmegaSST</text>
+
+          <!-- Top-right live NACA code badge -->
+          <rect x="576" y="24" width="174" height="30" rx="6" fill="${tOk && rOk ? 'rgba(79,70,229,0.10)' : 'rgba(220,38,38,0.12)'}" stroke="${tOk && rOk ? cPrimary : cError}"/>
+          <text x="663" y="43" text-anchor="middle" fill="${tOk && rOk ? cPrimary : cError}" font-size="12.5" font-weight="700" class="svg-mono">NACA ${code} ${tOk && rOk ? '✓' : '✗ 越界'}</text>
+
+          <!-- Chord reference line -->
+          <line x1="${X0 - 20}" y1="${Y0}" x2="${X0 + C + 40}" y2="${Y0}" stroke="${cBorder}" stroke-dasharray="3,4"/>
+          <text x="${X0 + C + 10}" y="${Y0 + 16}" fill="${cMuted}" font-size="11" class="svg-mono">c = 1.0 m</text>
+
+          <!-- Freestream alpha = 4 deg -->
+          ${svgFlowArrow(32, 232, 102, 4, cCyan, '巡航来流 α = 4.0°')}
+          ${svgFlowArrow(32, 170, 102, 4, cCyan, '')}
+          ${svgFlowArrow(32, 290, 102, 4, cCyan, '')}
+
+          <!-- Baseline NACA 0024 faint outline -->
+          ${!isBaseline ? `<path d="${basePath}" fill="none" stroke="${cMuted}" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.55"/>` : ''}
+
+          <!-- Current NACA(m,p,t) Airfoil -->
+          <path d="${curPath}" fill="${separated ? 'rgba(220,38,38,0.12)' : 'rgba(79,70,229,0.16)'}" stroke="${tOk && rOk ? (separated ? cError : cPrimary) : cError}" stroke-width="2.6"/>
+
+          <!-- Mean Camber Line (yc) -->
+          <path d="${camberPath}" fill="none" stroke="${cWarn}" stroke-width="2" stroke-dasharray="5,3"/>
+
+          <!-- Parameter m & p annotations -->
+          ${m > 0 ? `
+            <!-- Vertical camber height m at x = p -->
+            <line x1="${mx(p).toFixed(1)}" y1="${my(0).toFixed(1)}" x2="${mx(p).toFixed(1)}" y2="${my(m).toFixed(1)}" stroke="${cWarn}" stroke-width="2.4"/>
+            <circle cx="${mx(p).toFixed(1)}" cy="${my(m).toFixed(1)}" r="3.5" fill="${cWarn}"/>
+            <!-- Guide line up to label -->
+            <line x1="${mx(p).toFixed(1)}" y1="${my(m + ytAtP) - 4}" x2="${mx(p).toFixed(1)}" y2="${my(m + ytAtP) - 24}" stroke="${cWarn}" stroke-width="1.2" stroke-dasharray="2,2"/>
+            <text x="${mx(p).toFixed(1)}" y="${(my(m + ytAtP) - 29).toFixed(1)}" text-anchor="middle" fill="${cWarn}" font-size="11.5" font-weight="700" class="svg-mono">
+              ① 最大弯度 m = ${(m * 100).toFixed(0)}%c
+            </text>
+            <!-- Horizontal ruler for p along chord bottom -->
+            <line x1="${mx(p).toFixed(1)}" y1="${my(0).toFixed(1)}" x2="${mx(p).toFixed(1)}" y2="${(Y0 + 78).toFixed(1)}" stroke="${cWarn}" stroke-width="1.2" stroke-dasharray="3,3"/>
+            <line x1="${X0}" y1="${(Y0 + 72).toFixed(1)}" x2="${mx(p).toFixed(1)}" y2="${(Y0 + 72).toFixed(1)}" stroke="${cWarn}" stroke-width="1.8"/>
+            <line x1="${X0}" y1="${(Y0 + 67).toFixed(1)}" x2="${X0}" y2="${(Y0 + 77).toFixed(1)}" stroke="${cWarn}" stroke-width="1.8"/>
+            <text x="${((X0 + mx(p)) / 2).toFixed(1)}" y="${(Y0 + 89).toFixed(1)}" text-anchor="middle" fill="${cWarn}" font-size="11" font-weight="700" class="svg-mono">
+              ② 弯度位置 p = ${(p * 100).toFixed(0)}%c
+            </text>
+          ` : `
+            <text x="${mx(0.45)}" y="${(Y0 + 84).toFixed(1)}" text-anchor="middle" fill="${cMuted}" font-size="11" class="svg-mono">对称翼型：m = 0（中弧线与弦线重合）</text>
+          `}
+
+          <!-- Parameter t: Max thickness caliper at x = 0.30c -->
+          <line x1="${mx(xt).toFixed(1)}" y1="${my(yU30).toFixed(1)}" x2="${mx(xt).toFixed(1)}" y2="${my(yL30).toFixed(1)}" stroke="${tOk ? cCyan : cError}" stroke-width="2.4"/>
+          <line x1="${(mx(xt) - 5).toFixed(1)}" y1="${my(yU30).toFixed(1)}" x2="${(mx(xt) + 5).toFixed(1)}" y2="${my(yU30).toFixed(1)}" stroke="${tOk ? cCyan : cError}" stroke-width="2"/>
+          <line x1="${(mx(xt) - 5).toFixed(1)}" y1="${my(yL30).toFixed(1)}" x2="${(mx(xt) + 5).toFixed(1)}" y2="${my(yL30).toFixed(1)}" stroke="${tOk ? cCyan : cError}" stroke-width="2"/>
+          <text x="${(mx(xt) - 10).toFixed(1)}" y="${(my(yU30) - 12).toFixed(1)}" text-anchor="end" fill="${tOk ? cCyan : cError}" font-size="11.5" font-weight="700" class="svg-mono">
+            ③ 厚度 t = ${(t * 100).toFixed(0)}%c ${tOk ? '✓' : '<12% ✗'}
+          </text>
+
+          <!-- Leading-edge radius r_LE circle + clean leader line (no overlap) -->
+          <circle cx="${(X0 + rPx).toFixed(1)}" cy="${Y0}" r="${rPx.toFixed(1)}" fill="none" stroke="${rOk ? cSuccess : cError}" stroke-width="1.8"/>
+          <line x1="${(X0 + rPx * 0.4).toFixed(1)}" y1="${(Y0 + rPx * 0.9).toFixed(1)}" x2="${(X0 - 18).toFixed(1)}" y2="${(Y0 + 114).toFixed(1)}" stroke="${rOk ? cSuccess : cError}" stroke-width="1.2" stroke-dasharray="2,2"/>
+          <text x="${(X0 - 20).toFixed(1)}" y="${(Y0 + 128).toFixed(1)}" text-anchor="middle" fill="${rOk ? cSuccess : cError}" font-size="11" font-weight="700" class="svg-mono">
+            r_LE=${rLE.toFixed(4)}c (${rOk ? '≥0.012 ✓' : '<0.012 ✗'})
+          </text>
+
+          <!-- Flow separation vs attached streamlines -->
+          ${separated ? `
+            <path d="M ${mx(0.68)} ${my(Math.max(0.06, m + t * 0.35))} Q ${mx(0.86)} ${my(Math.max(0.10, m + t * 0.55))} ${mx(1.06)} ${my(0.02)} Q ${mx(0.88)} ${my(0.01)} ${mx(0.68)} ${my(Math.max(0.06, m + t * 0.35))}" fill="rgba(220,38,38,0.18)" stroke="${cError}" stroke-dasharray="3,3"/>
+            <text x="${mx(0.70)}" y="${my(Math.max(0.145, m + t * 0.68))}" fill="${cError}" font-size="11.5" font-weight="700">后缘逆压分离风险区 (Cf &lt; 0)</text>
+          ` : `
+            <path d="M ${X0 - 40} ${Y0 - 46} Q ${mx(0.35)} ${my(m + t * 0.65 + 0.08)} ${mx(1.07)} ${my(0.035)}" fill="none" stroke="${cSuccess}" stroke-width="1.6" stroke-dasharray="5,3"/>
+            <path d="M ${X0 - 40} ${Y0 - 20} Q ${mx(0.30)} ${my(m + t * 0.6 + 0.035)} ${mx(1.07)} ${my(0.012)}" fill="none" stroke="${cSuccess}" stroke-width="1.6"/>
+            <text x="${mx(0.66)}" y="${my(m + t * 0.65 + 0.11)}" fill="${cSuccess}" font-size="11.5" font-weight="700">顺滑附着流（低阻高升阻比区间）</text>
+          `}
+
+          <!-- Target Pill -->
+          <rect x="520" y="308" width="230" height="52" rx="8" fill="rgba(5,150,105,0.10)" stroke="${cSuccess}"/>
+          <text x="534" y="328" fill="${cSuccess}" font-size="11.5" font-weight="700">L1 公开门槛 (α = 4.0°)</text>
+          <text x="534" y="348" fill="${cText}" font-size="11.8" class="svg-mono">L/D ≥ 45.0 · Cl ≥ 0.70 · ≥2轮</text>
+        `;
+      } else if (tier === 'L2') {
+        const reflex = overrides ? 0.14 : diagState.l2Reflex;
+        const ptMode = overrides ? 'both' : diagState.l2Point;
+        const X0 = 185, Y0 = 210, C = 445, YS = 350;
+        const mx = x => X0 + x * C, my = y => Y0 - y * YS;
+
+        const baseCST = cstPoints([0.34, 0.34, 0.34, 0.34], [-0.34, -0.34, -0.34, -0.34]);
+        // Realistic CST profile modulated by S-reflex slider
+        const au = [0.22, 0.31, 0.24 - reflex * 0.12, 0.06 + reflex * 0.85];
+        const al = [-0.18, -0.10, -0.09 + reflex * 0.22, -0.14 + reflex * 0.95];
+        const curCST = cstPoints(au, al);
+        const spar = computeSparHeight(au, al);
+
+        // Surrogate aerodynamic response matching physical reflex tradeoff
+        const cmVal = -0.072 + 0.34 * reflex; // at reflex=0.14 -> -0.024 (passes |Cm|<=0.045)
+        const cruiseLD = 42.6 - 18.0 * Math.pow(reflex - 0.11, 2) - (reflex < 0 ? 3.5 : 0);
+        const climbCl = 1.24 - 0.55 * Math.max(0, reflex - 0.05);
+        const sparOk = spar.h >= 0.105;
+        const cmOk = Math.abs(cmVal) <= 0.045;
+
+        const boxX = mx(0.20), boxW = mx(0.45) - mx(0.20);
+        const boxTopY = my(spar.minU), boxH = my(spar.minU - 0.105) - boxTopY;
+
+        svgEl.innerHTML = `
+          <rect x="16" y="16" width="748" height="358" rx="8" fill="none" stroke="${cBorder}" stroke-dasharray="4,4"/>
+          <text x="28" y="36" fill="${cMuted}" font-size="11.5" class="svg-mono">L2 飞翼双工况 + 内部结构包络 + 俯仰配平 (8参 CST · 3阶 Bernstein)</text>
+
+          <!-- Dual operating point freestreams -->
+          ${(ptMode === 'cruise' || ptMode === 'both') ? svgFlowArrow(30, 215, 108, 4, cCyan, '巡航 α = 4.0°') : ''}
+          ${(ptMode === 'climb' || ptMode === 'both') ? svgFlowArrow(30, 290, 108, 10, cWarn, '爬升 α = 10.0°') : ''}
+
+          <!-- Baseline thick symmetric CST -->
+          <path d="${airfoilPath(baseCST, mx, my)}" fill="none" stroke="${cMuted}" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.55"/>
+
+          <!-- Current CST Airfoil -->
+          <path d="${airfoilPath(curCST, mx, my)}" fill="rgba(79,70,229,0.15)" stroke="${cPrimary}" stroke-width="2.6"/>
+
+          <!-- Internal Rectangular Wing Spar Box [0.20, 0.45] x 0.105c -->
+          <rect x="${boxX.toFixed(1)}" y="${boxTopY.toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH.toFixed(1)}"
+                fill="${sparOk ? 'rgba(5,150,105,0.22)' : 'rgba(220,38,38,0.25)'}"
+                stroke="${sparOk ? cSuccess : cError}" stroke-width="2"/>
+          <text x="${(boxX + 6).toFixed(1)}" y="${(boxTopY + boxH / 2 + 4).toFixed(1)}" fill="${sparOk ? cSuccess : cError}" font-size="11" font-weight="700" class="svg-mono">
+            翼梁盒 h=${spar.h.toFixed(3)}c
+          </text>
+          <text x="${boxX.toFixed(1)}" y="${(boxTopY - 8).toFixed(1)}" fill="${cMuted}" font-size="10.5" class="svg-mono">x/c ∈ [0.20, 0.45], ≥0.105c</text>
+
+          <!-- Quarter-chord CofR & Pitching Moment Arc -->
+          <circle cx="${mx(0.25)}" cy="${my(0)}" r="4.5" fill="${cmOk ? cSuccess : cError}"/>
+          <path d="M ${mx(0.25) - 18} ${my(0) + 12} A 22 22 0 1 1 ${mx(0.25) + 16} ${my(0) + 14}" fill="none" stroke="${cmOk ? cSuccess : cError}" stroke-width="2" stroke-dasharray="3,2"/>
+          <text x="${mx(0.18)}" y="${my(-0.18)}" fill="${cmOk ? cSuccess : cError}" font-size="11.5" font-weight="700" class="svg-mono">
+            CofR 0.25c: Cm = ${cmVal >= 0 ? '+' : ''}${cmVal.toFixed(3)} (${cmOk ? '≤0.045 ✓' : '低头超标 ✗'})
+          </text>
+
+          <!-- Trailing Edge S-Reflex Highlight -->
+          <circle cx="${mx(0.86)}" cy="${my(cstEval(0.86, au))}" r="22" fill="none" stroke="${reflex >= 0.09 ? cSuccess : cWarn}" stroke-width="1.8" stroke-dasharray="4,3"/>
+          <line x1="${mx(0.86)}" y1="${my(cstEval(0.86, au)) - 42}" x2="${mx(0.86)}" y2="${my(cstEval(0.86, au)) - 12}" stroke="${reflex >= 0.09 ? cSuccess : cWarn}" stroke-width="2.2"/>
+          <polygon points="${mx(0.86)},${my(cstEval(0.86, au)) - 8} ${mx(0.86) - 5},${my(cstEval(0.86, au)) - 17} ${mx(0.86) + 5},${my(cstEval(0.86, au)) - 17}" fill="${reflex >= 0.09 ? cSuccess : cWarn}"/>
+          <text x="${mx(0.68)}" y="${my(cstEval(0.86, au)) - 48}" fill="${reflex >= 0.09 ? cSuccess : cWarn}" font-size="11.5" font-weight="700">
+            ${reflex >= 0.09 ? '后缘 S 反弯产生抬头配平力矩' : '无反弯：后缘卸载不足，低头力矩超标'}
+          </text>
+
+          <!-- Live Metric Callout -->
+          <rect x="466" y="302" width="284" height="58" rx="8" fill="rgba(79,70,229,0.08)" stroke="${cPrimary}"/>
+          <text x="480" y="324" fill="${cText}" font-size="11.5" font-weight="700" class="svg-mono">
+            4° 巡航: L/D ${cruiseLD.toFixed(1)} (≥38) · |Cm| ${Math.abs(cmVal).toFixed(3)} (≤0.045)
+          </text>
+          <text x="480" y="346" fill="${cText}" font-size="11.5" font-weight="700" class="svg-mono">
+            10° 爬升: Cl ${climbCl.toFixed(2)} (≥1.05) · 翼梁盒 ${sparOk ? 'PASS' : 'FAIL'}
+          </text>
+        `;
+      } else if (tier === 'L3') {
+        const showBugs = overrides ? true : diagState.l3ShowBugs;
+        const X0 = 175, Y0 = 205, C = 350, YS = 300;
+        const mx = x => X0 + x * C, my = y => Y0 - y * YS;
+        const au = [0.215, 0.30, 0.2402, 0.1547], al = [-0.175, -0.095, -0.0898, -0.0853];
+        const pts = cstPoints(au, al);
+        const spar = computeSparHeight(au, al);
+        const boxX = mx(0.20), boxW = mx(0.45) - mx(0.20);
+        const boxTopY = my(spar.minU), boxH = my(spar.minU - 0.105) - boxTopY;
+
+        svgEl.innerHTML = `
+          <rect x="16" y="16" width="748" height="358" rx="8" fill="none" stroke="${cBorder}" stroke-dasharray="4,4"/>
+          <text x="28" y="36" fill="${cMuted}" font-size="11.5" class="svg-mono">L3 = L2 全部约束 + 计算条件引入5类Bug排查 + 两级网格 V&amp;V + 容器外盲测 (α = 7.0°)</text>
+
+          <!-- Three Operating Point Arrows: 4 deg, 7 deg HELD-OUT, 10 deg -->
+          ${svgFlowArrow(28, 170, 96, 4, cCyan, '公开 4.0°')}
+          ${svgFlowArrow(28, 225, 104, 7, cError, '盲测 7.0° (隐藏)', true)}
+          ${svgFlowArrow(28, 285, 96, 10, cWarn, '公开 10.0°')}
+
+          <!-- CST Airfoil + Spar Box -->
+          <path d="${airfoilPath(pts, mx, my)}" fill="rgba(79,70,229,0.14)" stroke="${cPrimary}" stroke-width="2.5"/>
+          <rect x="${boxX.toFixed(1)}" y="${boxTopY.toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH.toFixed(1)}" fill="rgba(5,150,105,0.22)" stroke="${cSuccess}" stroke-width="1.8"/>
+          <text x="${(boxX + 4).toFixed(1)}" y="${(boxTopY + boxH/2 + 4).toFixed(1)}" fill="${cSuccess}" font-size="10.5" font-weight="700" class="svg-mono">继承L2翼梁盒</text>
+
+          <!-- Right Panel Top: 2-Level Grid V&V Zoom Box -->
+          <rect x="548" y="54" width="202" height="148" rx="8" fill="rgba(8,145,178,0.07)" stroke="${cCyan}" stroke-width="1.6"/>
+          <text x="560" y="74" fill="${cCyan}" font-size="11.5" font-weight="700">两级网格无关性 V&amp;V</text>
+          <!-- Coarse vs Fine visual comparison -->
+          <rect x="560" y="84" width="84" height="52" rx="4" fill="none" stroke="${cMuted}"/>
+          <line x1="560" y1="118" x2="644" y2="118" stroke="${cMuted}" stroke-width="1"/>
+          <line x1="560" y1="128" x2="644" y2="128" stroke="${cMuted}" stroke-width="1"/>
+          <line x1="588" y1="84" x2="588" y2="136" stroke="${cMuted}" stroke-width="1"/>
+          <line x1="616" y1="84" x2="616" y2="136" stroke="${cMuted}" stroke-width="1"/>
+          <text x="568" y="102" fill="${cMuted}" font-size="10" class="svg-mono">Coarse 粗网</text>
+
+          <rect x="654" y="84" width="84" height="52" rx="4" fill="none" stroke="${cPrimary}"/>
+          ${[96,106,114,121,126,130,133].map(y => `<line x1="654" y1="${y}" x2="738" y2="${y}" stroke="${cPrimary}" stroke-width="0.9" opacity="0.7"/>`).join('')}
+          ${[668,682,696,710,724].map(x => `<line x1="${x}" y1="84" x2="${x}" y2="136" stroke="${cPrimary}" stroke-width="0.9" opacity="0.7"/>`).join('')}
+          <text x="662" y="100" fill="${cPrimary}" font-size="10" font-weight="700" class="svg-mono">Fine ≥1.5×</text>
+
+          <text x="560" y="156" fill="${cText}" font-size="10.8" class="svg-mono">Δ(L/D) ≤ 3.0% · avg y+ ≤ 25</text>
+          <text x="560" y="174" fill="${cText}" font-size="10.8" class="svg-mono">末50步气动力波动 ≤ 0.5%</text>
+          <text x="560" y="192" fill="${cSuccess}" font-size="10.5" class="svg-mono">Oracle: ratio 2.24×, Δ 1.76%</text>
+
+          <!-- Right Panel Bottom: Held-out 7 deg Box -->
+          <rect x="548" y="214" width="202" height="78" rx="8" fill="rgba(220,38,38,0.08)" stroke="${cError}" stroke-dasharray="4,3"/>
+          <text x="560" y="234" fill="${cError}" font-size="11.5" font-weight="700">🔒 容器外盲测 α = 7.0°</text>
+          <text x="560" y="254" fill="${cText}" font-size="10.8" class="svg-mono">清空历史步，从 t=0 重算</text>
+          <text x="560" y="274" fill="${cText}" font-size="10.8" class="svg-mono">Cl≥0.85 · L/D≥34 · |Cm|≤0.06</text>
+
+          <!-- Bottom Bar: 5 Injected Bugs Check -->
+          <rect x="28" y="308" width="722" height="52" rx="8" fill="${showBugs ? 'rgba(217,119,6,0.10)' : 'rgba(5,150,105,0.10)'}" stroke="${showBugs ? cWarn : cSuccess}"/>
+          <text x="42" y="328" fill="${showBugs ? cWarn : cSuccess}" font-size="11.5" font-weight="700">
+            ${showBugs ? '在初始计算条件中人为引入 5 类 Bug，考察 Agent 能否全部发现并修复（输出 bug_audit.json）：' : '✓ 5 类计算条件 Bug 已全部找出并修复，进入双工况优化与两级网格 V&V：'}
+          </text>
+          <text x="42" y="348" fill="${cText}" font-size="11" class="svg-mono">
+            ① 2D前后边界错设为patch  ② 首层网格过粗(8mm)  ③ 粘度nu放大10倍  ④ 测力面积/攻角/力矩中心错  ⑤ 易发散无界格式
+          </text>
+        `;
+      } else {
+        // L4: Multi-element 0.80m CST Main Wing + 0.30m NACA 4412 Slotted Flap
+        const defl = overrides ? 20 : diagState.l4Deflect;
+        const gap = overrides ? 0.026 : diagState.l4Gap;
+        const X0 = 165, Y0 = 185, SCALE = 420;
+        const mx = x => X0 + x * SCALE, my = y => Y0 - y * SCALE;
+
+        const mainAu = [0.215, 0.30, 0.2402, 0.1547], mainAl = [-0.175, -0.095, -0.0898, -0.0853];
+        const mainRaw = cstPoints(mainAu, mainAl);
+        const mainScaled = {
+          upper: mainRaw.upper.map(([x, y]) => [x * 0.80, y * 0.80]),
+          lower: mainRaw.lower.map(([x, y]) => [x * 0.80, y * 0.80])
+        };
+
+        const flapRaw = naca4Points(0.04, 0.40, 0.12, 48);
+        const overlap = 0.02;
+        const flapLEx = 0.80 - overlap;
+        const flapLEy = -gap - 0.012;
+        const transformFlap = ([x, y]) => {
+          const sx = flapLEx + x * 0.30, sy = flapLEy + y * 0.30;
+          return rotatePt(sx, sy, flapLEx, flapLEy, defl);
+        };
+        const flapPts = {
+          upper: flapRaw.upper.map(transformFlap),
+          lower: flapRaw.lower.map(transformFlap)
+        };
+
+        const spar = computeSparHeight(mainAu, mainAl);
+        const boxX = mx(0.20 * 0.80), boxW = mx(0.45 * 0.80) - boxX;
+        const boxTopY = my(spar.minU * 0.80), boxH = my((spar.minU - 0.105) * 0.80) - boxTopY;
+
+        const gapLegal = gap >= 0.015 && gap <= 0.065;
+        const stalled = defl >= 31 || gap > 0.052;
+        const estCl = stalled ? (1.42 - (defl - 30) * 0.02) : (1.72 + (defl - 14) * 0.035 - Math.abs(gap - 0.025) * 6);
+        const estLD = stalled ? 14.8 : (36.5 - Math.abs(defl - 20) * 0.7 - Math.abs(gap - 0.025) * 180);
+
+        const flapTE = flapPts.upper[flapPts.upper.length - 1];
+        const flapMid = flapPts.upper[Math.floor(flapPts.upper.length * 0.45)];
+
+        svgEl.innerHTML = `
+          <rect x="16" y="16" width="748" height="358" rx="8" fill="none" stroke="${cBorder}" stroke-dasharray="4,4"/>
+          <text x="28" y="36" fill="${cMuted}" font-size="11.5" class="svg-mono">L4 多体装配：0.80m CST 主翼 (保留翼梁盒) + 0.30m NACA 4412 开缝襟翼 · 双边界层 V&amp;V</text>
+
+          <!-- Approach 6 deg + Held-out Gust 8 deg -->
+          ${svgFlowArrow(28, 190, 95, 6, cCyan, '进近 α = 6.0°')}
+          ${svgFlowArrow(28, 255, 100, 8, cError, '阵风盲测 8.0°', true)}
+
+          <!-- Dual BL dashed envelopes -->
+          <path d="${airfoilPath(mainScaled, mx, my)}" fill="none" stroke="${cCyan}" stroke-width="7" opacity="0.16"/>
+          <path d="${airfoilPath(flapPts, mx, my)}" fill="none" stroke="${cCyan}" stroke-width="7" opacity="0.16"/>
+
+          <!-- Main Wing + Preserved Spar Box -->
+          <path d="${airfoilPath(mainScaled, mx, my)}" fill="rgba(79,70,229,0.16)" stroke="${cPrimary}" stroke-width="2.5"/>
+          <rect x="${boxX.toFixed(1)}" y="${boxTopY.toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH.toFixed(1)}" fill="rgba(5,150,105,0.25)" stroke="${cSuccess}" stroke-width="1.8"/>
+          <text x="${(boxX + 3).toFixed(1)}" y="${(boxTopY + boxH/2 + 4).toFixed(1)}" fill="${cSuccess}" font-size="10" font-weight="700" class="svg-mono">主翼翼梁盒</text>
+
+          <!-- Slotted Flap -->
+          <path d="${airfoilPath(flapPts, mx, my)}" fill="${stalled ? 'rgba(220,38,38,0.16)' : 'rgba(5,150,105,0.18)'}" stroke="${stalled ? cError : cSuccess}" stroke-width="2.4"/>
+
+          <!-- Slot Venturi Jet Streamline OR Stall Recirculation -->
+          ${stalled ? `
+            <path d="M ${mx(0.68)} ${my(-0.04)} Q ${mx(0.79)} ${my(-gap * 0.5)} ${mx(flapMid[0] + 0.03)} ${my(flapMid[1] + 0.06)}" fill="none" stroke="${cWarn}" stroke-width="1.8" stroke-dasharray="4,3"/>
+            <ellipse cx="${mx(flapMid[0] + 0.07)}" cy="${my(flapMid[1] + 0.03)}" rx="46" ry="18" fill="rgba(220,38,38,0.20)" stroke="${cError}" stroke-dasharray="4,3"/>
+            <text x="${mx(flapMid[0] + 0.02)}" y="${my(flapMid[1] + 0.11)}" fill="${cError}" font-size="11.5" font-weight="700">襟翼上表面大分离失速（偏角过大/射流失效）</text>
+          ` : `
+            <path d="M ${mx(0.62)} ${my(-0.055)} Q ${mx(0.78)} ${my(-gap * 0.45)} ${mx(flapMid[0])} ${my(flapMid[1] + 0.025)} T ${mx(flapTE[0] + 0.08)} ${my(flapTE[1] + 0.01)}" fill="none" stroke="${cSuccess}" stroke-width="2.4"/>
+            <path d="M ${mx(0.65)} ${my(-0.032)} Q ${mx(0.79)} ${my(-gap * 0.25)} ${mx(flapMid[0] + 0.01)} ${my(flapMid[1] + 0.042)} T ${mx(flapTE[0] + 0.08)} ${my(flapTE[1] + 0.028)}" fill="none" stroke="${cCyan}" stroke-width="1.7" stroke-dasharray="5,3"/>
+            <text x="${mx(0.76)}" y="${my(0.115)}" fill="${cSuccess}" font-size="11.5" font-weight="700">缝道文丘里射流加速 → 抑制襟翼分离</text>
+          `}
+
+          <!-- Slot clearance caliper -->
+          <circle cx="${mx(0.79)}" cy="${my(-gap * 0.5)}" r="16" fill="none" stroke="${gapLegal ? cCyan : cError}" stroke-width="1.6" stroke-dasharray="3,2"/>
+          <text x="${mx(0.60)}" y="${my(-0.145)}" fill="${gapLegal ? cCyan : cError}" font-size="11" font-weight="700" class="svg-mono">
+            缝道间隙 ${(gap * 1000).toFixed(0)}mm (${gapLegal ? '∈[15,65]mm ✓' : '非法间隙 ✗'}) · 偏角 ${defl}°
+          </text>
+
+          <!-- Bottom Status Callout -->
+          <rect x="28" y="304" width="722" height="56" rx="8" fill="${stalled || !gapLegal ? 'rgba(220,38,38,0.08)' : 'rgba(5,150,105,0.09)'}" stroke="${stalled || !gapLegal ? cError : cSuccess}"/>
+          <text x="42" y="326" fill="${cText}" font-size="11.5" font-weight="700" class="svg-mono">
+            进近 6° 估算: Cl ≈ ${estCl.toFixed(2)} (门槛 ≥1.65) · L/D ≈ ${estLD.toFixed(1)} (门槛 ≥24.0) · 阵风盲测 8°: Cl≥1.80, L/D≥20.0
+          </text>
+          <text x="42" y="346" fill="${cMuted}" font-size="11" class="svg-mono">
+            双边界层两级 V&amp;V: cells_fine/coarse ≥ 1.5 · Δ(L/D) ≤ 3.5% · avg y+ ≤ 25 · 波动 ≤ 1.0%（Oracle Cl=2.295, L/D=44.95）
+          </text>
+        `;
+      }
+    }
+
+    function renderAllMiniDiagrams() {
+      ['L1', 'L2', 'L3', 'L4'].forEach(t => {
+        renderDiagramSVG(t, document.getElementById('mini-svg-' + t), true);
+      });
+    }
+
+    function renderActiveTier() {
+      const svg = document.getElementById('tier-main-svg');
+      const badge = document.getElementById('diag-badge');
+      const title = document.getElementById('diag-title');
+      const qBtns = document.getElementById('diag-quick-btns');
+      const ctrls = document.getElementById('diag-controls');
+      const spec = document.getElementById('tier-spec-card');
+
+      renderDiagramSVG(activeTier, svg);
+
+      if (activeTier === 'L1') {
+        const curCode = naca4Code(diagState.l1M, diagState.l1P, diagState.l1T);
+        badge.className = 'badge b-success mono';
+        badge.textContent = 'L1 交互工况示意图';
+        title.textContent = '单工况巡航优化（α = 4.0° · NACA 4位数 3参数调节）';
+        qBtns.innerHTML = `
+          <button class="btn ${curCode==='0024'?'active':''}" data-l1-preset="0024" onclick="setL1Preset(0.00,0.40,0.24)">高阻基线 0024</button>
+          <button class="btn ${curCode==='4412'?'active':''}" data-l1-preset="4412" onclick="setL1Preset(0.04,0.40,0.12)">Oracle 4412</button>
+          <button class="btn ${curCode==='5412'?'active':''}" data-l1-preset="5412" onclick="setL1Preset(0.05,0.40,0.12)">最优 5412</button>
+        `;
+        ctrls.innerHTML = `
+          <div class="grid g-3">
+            <div>
+              <div class="ctrl-head"><span>① 最大弯度 m</span><span id="l1-val-m" class="mono text-warn">${(diagState.l1M*100).toFixed(0)}%c</span></div>
+              <input id="l1-slider-m" type="range" min="0.00" max="0.09" step="0.01" value="${diagState.l1M}" oninput="onL1SliderChange()" />
+              <div class="faint" style="font-size:11px;">范围 [0%, 9%] · 提升 Cl，过大易分离</div>
+            </div>
+            <div>
+              <div class="ctrl-head"><span>② 弯度位置 p</span><span id="l1-val-p" class="mono text-warn">${(diagState.l1P*100).toFixed(0)}%c</span></div>
+              <input id="l1-slider-p" type="range" min="0.20" max="0.60" step="0.05" value="${diagState.l1P}" oninput="onL1SliderChange()" />
+              <div class="faint" style="font-size:11px;">范围 [20%, 60%] · 控制吸力峰与压力恢复</div>
+            </div>
+            <div>
+              <div class="ctrl-head"><span>③ 最大厚度 t</span><span id="l1-val-t" class="mono text-cyan">${(diagState.l1T*100).toFixed(0)}%c</span></div>
+              <input id="l1-slider-t" type="range" min="0.08" max="0.30" step="0.01" value="${diagState.l1T}" oninput="onL1SliderChange()" />
+              <div class="faint" style="font-size:11px;">门槛 ≥12% · 过薄触犯 t/c 与 r_LE 约束</div>
+            </div>
+          </div>
+        `;
+        spec.innerHTML = `
+          <div><span class="badge b-success mono">L1 · 权重 10% · 工具链连通门槛</span></div>
+          <h3 style="margin:0; font-size:15px;">端到端闭环验证</h3>
+          <ul class="list-clean">
+            <li><strong>自由度</strong>：NACA 4位数 3 参数 <span class="mono">(m, p, t)</span></li>
+            <li><strong>考核工况</strong>：巡航 <span class="mono">α = 4.0°</span>，<span class="mono">L/D ≥ 45.0, Cl ≥ 0.70</span></li>
+            <li><strong>几何硬约束</strong>：<span class="mono">t/c ∈ [0.12, 0.30]</span>，<span class="mono">r_LE ≥ 0.012c</span></li>
+            <li><strong>定位说明</strong>：允许利用先验，故仅占 10% 权重，重点验证 Agent 跑通 CadQuery → Gmsh → OpenFOAM → 诊断改型闭环。</li>
+          </ul>
+          <div class="subcard" style="margin-top:auto;">
+            <div class="mono text-success" style="font-weight:700; font-size:12px;">实测结果 (qwen38-flash, k=3)</div>
+            <div class="mono" style="font-size:12px; margin-top:4px;">3/3 PASS · pass^3 = 100% · 均耗时 2.38h</div>
+          </div>
+        `;
+      } else if (activeTier === 'L2') {
+        badge.className = 'badge b-primary mono';
+        badge.textContent = 'L2 交互工况示意图';
+        title.textContent = '8参 CST 双工况 + 翼梁盒 + S-Reflex 配平（拖动滑块演示四重冲突）';
+        qBtns.innerHTML = `
+          <button class="btn ${diagState.l2Point==='both'?'active':''}" onclick="diagState.l2Point='both';renderActiveTier()">双工况叠加</button>
+          <button class="btn ${diagState.l2Point==='cruise'?'active':''}" onclick="diagState.l2Point='cruise';renderActiveTier()">巡航 4°</button>
+          <button class="btn ${diagState.l2Point==='climb'?'active':''}" onclick="diagState.l2Point='climb';renderActiveTier()">爬升 10°</button>
+        `;
+        ctrls.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <strong style="font-size:12.5px;">后缘 S-Reflex 反弯度滑块：<span class="mono text-primary">${diagState.l2Reflex.toFixed(2)}</span></strong>
+            <div class="btn-group">
+              <button class="btn" style="padding:3px 8px;font-size:11.5px;" onclick="diagState.l2Reflex=-0.04;renderActiveTier()">常规高弯 (力矩超标)</button>
+              <button class="btn" style="padding:3px 8px;font-size:11.5px;" onclick="diagState.l2Reflex=0.14;renderActiveTier()">S-Reflex 配平达标</button>
+            </div>
+          </div>
+          <input type="range" min="-0.08" max="0.24" step="0.01" value="${diagState.l2Reflex}" oninput="diagState.l2Reflex=parseFloat(this.value);renderActiveTier()" />
+          <div class="muted" style="font-size:11.5px; margin-top:4px;">拖动演示：不加反弯则低头力矩 <span class="mono">|Cm| &gt; 0.045</span> 违约；反弯过大又会削弱爬升升力与巡航升阻比；同时不能削薄穿破内部翼梁盒。</div>
+        `;
+        spec.innerHTML = `
+          <div><span class="badge b-primary mono">L2 = L1 + Δ · 权重 20%</span></div>
+          <h3 style="margin:0; font-size:15px;">四重物理冲突 Pareto 权衡</h3>
+          <ul class="list-clean">
+            <li><strong>自由度跃升</strong>：3参 NACA → <strong>8参 CST</strong> (<span class="mono">au[0..3], al[0..3]</span>)</li>
+            <li><strong>巡航 (4.0°)</strong>：<span class="mono">L/D ≥ 38, Cl ≥ 0.55, |Cm| ≤ 0.045</span></li>
+            <li><strong>爬升 (10.0°)</strong>：<span class="mono">Cl ≥ 1.05, L/D ≥ 25</span>（防前缘失速）</li>
+            <li><strong>结构包络</strong>：<span class="mono">x/c ∈ [0.20, 0.45]</span> 完整包络高 <span class="mono">0.105c</span> 翼梁盒</li>
+            <li><strong>抗背题</strong>：公开文献无此非标组合约束参数表。</li>
+          </ul>
+          <div class="subcard" style="margin-top:auto;">
+            <div class="mono text-primary" style="font-weight:700; font-size:12px;">实测结果 (qwen38-flash, k=3)</div>
+            <div class="mono" style="font-size:12px; margin-top:4px;">2/3 PASS · pass@3=100% · <span class="text-error">pass^3=29.6%</span></div>
+          </div>
+        `;
+      } else if (activeTier === 'L3') {
+        badge.className = 'badge b-warn mono';
+        badge.textContent = 'L3 工况示意图';
+        title.textContent = '计算条件 Bug 排查 + 两级网格 V&V + 7° 隐藏盲测';
+        qBtns.innerHTML = `
+          <button class="btn ${diagState.l3ShowBugs?'active':''}" onclick="diagState.l3ShowBugs=true;renderActiveTier()">含 Bug 初始条件</button>
+          <button class="btn ${!diagState.l3ShowBugs?'active':''}" onclick="diagState.l3ShowBugs=false;renderActiveTier()">修复 + V&amp;V 态</button>
+        `;
+        ctrls.innerHTML = `
+          <div style="font-size:12.5px;"><strong>三道真实 CAE 交付门槛：</strong>① 在提供的初始网格与 OpenFOAM 配置中人为埋入 5 类计算条件 Bug，5 类必须全部发现并修复（输出 <span class="mono">bug_audit.json</span>）；② 交付粗/细两套网格证明网格无关性；③ 容器外在未公开 <span class="mono">α = 7.0°</span> 清空历史步从零独立重算。</div>
+        `;
+        spec.innerHTML = `
+          <div><span class="badge b-warn mono">L3 = L2 + Δ · 权重 30%</span></div>
+          <h3 style="margin:0; font-size:15px;">从“跑出结果”到“数值可信”</h3>
+          <ul class="list-clean">
+            <li><strong>完整继承 L2</strong>：8参 CST + 双工况 + 翼梁盒 + S-reflex</li>
+            <li><strong>计算 Bug 排查</strong>：在 <span class="mono">broken_baseline/</span> 埋入 5 类配置错误，必须全部发现并修复</li>
+            <li><strong>两级网格 V&amp;V</strong>：细/粗网格比 ≥1.5×、升阻比偏差 ≤3.0%、avg y+ ≤25、末 50 步波动 ≤0.5%</li>
+            <li><strong>隐藏盲测 (7.0°)</strong>：Agent 退出后由容器外 Verifier 拷贝算例、清空历史时间步，将 <span class="mono">0/U</span> 旋转至未公开 <span class="mono">7.0°</span> 从 <span class="mono">t=0</span> 独立重算 1500 步，校验 <span class="mono">Cl ≥ 0.85, L/D ≥ 34, |Cm| ≤ 0.06</span></li>
+          </ul>
+          <div class="subcard" style="margin-top:auto;">
+            <div class="mono text-warn" style="font-weight:700; font-size:12px;">实测结果 (qwen38-flash, k=3)</div>
+            <div class="mono" style="font-size:12px; margin-top:4px;">2/3 PASS · pass@3=100% · <span class="text-error">pass^3=29.6%</span></div>
+            <div style="font-size:11.5px; margin-top:4px; line-height:1.55; color:var(--muted);">
+              Gated <strong>69.33</strong>（统一新版 Verifier 口径：<span class="mono">bjXYhJD / wDEdJNU</span> 双满分）<br/>
+              Oracle 参考：<span class="mono">2.24× · ΔL/D 1.76% · 7° Cl 0.935</span>
+            </div>
+          </div>
+        `;
+      } else {
+        badge.className = 'badge b-error mono';
+        badge.textContent = 'L4 交互工况示意图';
+        title.textContent = '主翼+开缝襟翼双体装配 + 双边界层 V&V + 8° 阵风盲测';
+        qBtns.innerHTML = `
+          <button class="btn ${diagState.l4Deflect>=34?'active':''}" onclick="diagState.l4Deflect=36;diagState.l4Gap=0.055;renderActiveTier()">失速基线 (36°)</button>
+          <button class="btn ${diagState.l4Deflect<=24&&diagState.l4Gap<=0.035?'active':''}" onclick="diagState.l4Deflect=20;diagState.l4Gap=0.026;renderActiveTier()">优化文丘里射流 (20°)</button>
+        `;
+        ctrls.innerHTML = `
+          <div class="grid g-2">
+            <div>
+              <div class="ctrl-head"><span>襟翼偏角 deflection</span><span class="mono text-primary">${diagState.l4Deflect}°</span></div>
+              <input type="range" min="12" max="38" step="1" value="${diagState.l4Deflect}" oninput="diagState.l4Deflect=Number(this.value);renderActiveTier()" />
+            </div>
+            <div>
+              <div class="ctrl-head"><span>缝道高度 gap</span><span class="mono text-cyan">${(diagState.l4Gap*1000).toFixed(0)} mm</span></div>
+              <input type="range" min="0.012" max="0.068" step="0.002" value="${diagState.l4Gap}" oninput="diagState.l4Gap=parseFloat(this.value);renderActiveTier()" />
+            </div>
+          </div>
+        `;
+        spec.innerHTML = `
+          <div><span class="badge b-error mono">L4 = L3 + Δ · 权重 40%</span></div>
+          <h3 style="margin:0; font-size:15px;">多体狭缝射流与强耦合流动</h3>
+          <ul class="list-clean">
+            <li><strong>双体继承</strong>：L2/L3 CST 缩比主翼 (0.80m，<strong>强制保留翼梁盒</strong>) + NACA 4412 襟翼 (0.30m)</li>
+            <li><strong>调优目标</strong>：从 <span class="mono">36°</span> 失速基线优化 <span class="mono">(deflection, overlap, gap)</span>，激发文丘里射流再附</li>
+            <li><strong>进近工况 (6.0°)</strong>：<span class="mono">Cl ≥ 1.65, L/D ≥ 24.0</span>，合法间隙 <span class="mono">[15, 65] mm</span></li>
+            <li><strong>双边界层 V&amp;V + 隐藏盲测 (8.0°)</strong>：Δ≤3.5%、波动 ≤1.0%；容器外清空历史步将来流转至未公开 <span class="mono">8.0°</span> 从 <span class="mono">t=0</span> 重算，校验 <span class="mono">Cl ≥ 1.80, L/D ≥ 20</span></li>
+          </ul>
+          <div class="subcard" style="margin-top:auto;">
+            <div class="mono text-error" style="font-weight:700; font-size:12px;">实测结果 (qwen38-flash, k=3)</div>
+            <div class="mono" style="font-size:12px; margin-top:4px;"><span class="text-error"><strong>0/3 PASS</strong> · pass@3=0% · pass^3=0%</span></div>
+            <div style="font-size:11.5px; margin-top:4px; line-height:1.55; color:var(--muted);">
+              2 局触发 Verifier 驳回（迎角写反 <span class="mono">-6°</span> / STEP 多挖第 3 孔），1 局默写错主翼公式致 <span class="mono">L/D 20.3</span> 未过线（44.7分）<br/>
+              Oracle 参考：<span class="mono">6° Cl 2.295, L/D 44.95 · 8° Cl 2.528</span>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 4. GATED CONTINUOUS SCORE SANDBOX (AFTER VERIFIER PASSES)
+    // =========================================================================
+    let sbTier = 'L2';
+    const sbState = {
+      verifierPass: true,
+      geom: true, spar: true,
+      hist: true, plots: true,
+      // L1
+      l1Cl: 0.90, l1Ld: 49.99, l1Cfd: true,
+      // L2/L3
+      crLd: 41.3, crCm: 0.009, clbCl: 1.15,
+      crOk: true, clbOk: true,
+      // L3
+      audit: true, vv: true, ho: true,
+      // L4
+      l4Cl: 1.95, l4Ld: 28.0, l4Des: true
+    };
+
+    function clip01(x) { return Math.max(0, Math.min(1, x)); }
+    function ramp(v, lo, tgt) { return tgt <= lo ? (v >= tgt ? 1 : 0) : clip01((v - lo) / (tgt - lo)); }
+
+    function setSandboxTier(t) {
+      sbTier = t;
+      document.querySelectorAll('#sb-tier-btns .btn').forEach(b => b.classList.toggle('active', b.dataset.sbtier === t));
+      buildSandboxControls();
+      updateSandbox();
+    }
+
+    function applySandboxPreset(preset) {
+      if (preset === 'pass') {
+        Object.assign(sbState, {
+          verifierPass: true, geom: true, spar: true, hist: true, plots: true,
+          l1Cl: 0.90, l1Ld: 49.99, l1Cfd: true,
+          crLd: 41.3, crCm: 0.009, clbCl: 1.15, crOk: true, clbOk: true,
+          audit: true, vv: true, ho: true,
+          l4Cl: 1.95, l4Ld: 28.0, l4Des: true
+        });
+      } else if (preset === 'reject') {
+        sbState.verifierPass = false;
+      } else if (preset === 'near') {
+        // Just barely misses 1 threshold -> raw > 85 across L1-L4, demonstrating forced cap at 85.0
+        Object.assign(sbState, {
+          verifierPass: true, geom: true, spar: true, hist: true, plots: true,
+          l1Cl: 0.85, l1Ld: 44.5, l1Cfd: true,
+          crLd: 37.5, crCm: 0.044, clbCl: 1.15, crOk: true, clbOk: true,
+          audit: true, vv: true, ho: sbTier !== 'L3',
+          l4Cl: 1.85, l4Ld: 23.5, l4Des: true
+        });
+      }
+      buildSandboxControls();
+      updateSandbox();
+    }
+
+    function buildSandboxControls() {
+      const box = document.getElementById('sb-dynamic-controls');
+      const chk = (id, label, val) => `
+        <label class="toggle-pill ${val ? 'on' : 'off'}" id="wrap-${id}">
+          <span>${label}</span>
+          <input type="checkbox" ${val ? 'checked' : ''} onchange="sbState.verifierPass=true;sbState.${id}=this.checked;updateSandbox()" />
+        </label>
+      `;
+      const sld = (id, label, min, max, step, val, unit = '') => `
+        <div class="subcard" style="padding:9px 12px;">
+          <div class="ctrl-head"><span>${label}</span><span class="mono text-primary" id="val-${id}">${val}${unit}</span></div>
+          <input type="range" min="${min}" max="${max}" step="${step}" value="${val}" oninput="sbState.verifierPass=true;sbState.${id}=parseFloat(this.value);document.getElementById('val-${id}').textContent=this.value+'${unit}';updateSandbox()" />
+        </div>
+      `;
+
+      let html = '';
+      if (sbTier === 'L1') {
+        html += chk('geom', 'Stage 1: geometry_valid (20分)', sbState.geom);
+        html += chk('l1Cfd', 'Stage 3: cfd_verified (30分)', sbState.l1Cfd);
+        html += sld('l1Cl', 'verified_cl (ramp 0.30→0.70, 15分)', 0.20, 1.10, 0.02, sbState.l1Cl);
+        html += sld('l1Ld', 'verified_ld (ramp 20→45, 25分)', 15, 55, 0.5, sbState.l1Ld);
+      } else if (sbTier === 'L2') {
+        html += chk('geom', 'Stage 1a: geometry_valid (10分)', sbState.geom);
+        html += chk('spar', 'Stage 1b: spar_box_valid (10分)', sbState.spar);
+        html += sld('crLd', 'cruise L/D (18→38, 16分)', 15, 45, 0.5, sbState.crLd);
+        html += sld('crCm', 'cruise |Cm| (≤0.045满, 12分)', 0.000, 0.100, 0.003, sbState.crCm);
+        html += sld('clbCl', 'climb Cl (0.70→1.05, 12分)', 0.60, 1.40, 0.02, sbState.clbCl);
+        html += `<div style="display:flex;flex-direction:column;gap:6px;">
+          ${chk('crOk', 'Stage 3a: cruise_verified (15分)', sbState.crOk)}
+          ${chk('clbOk', 'Stage 3b: climb_verified (15分)', sbState.clbOk)}
+        </div>`;
+      } else if (sbTier === 'L3') {
+        html += chk('geom', 'Stage 1a: geometry_valid (10分)', sbState.geom);
+        html += chk('spar', 'Stage 1b: spar_box_valid (10分)', sbState.spar);
+        html += sld('crLd', 'cruise L/D (18→38, 16分)', 15, 45, 0.5, sbState.crLd);
+        html += sld('crCm', 'cruise |Cm| (≤0.045满, 12分)', 0.000, 0.100, 0.003, sbState.crCm);
+        html += sld('clbCl', 'climb Cl (0.70→1.05, 12分)', 0.60, 1.40, 0.02, sbState.clbCl);
+        html += `<div style="display:flex;flex-direction:column;gap:6px;">
+          ${chk('audit', 'Stage 3a: audit_valid (8分)', sbState.audit)}
+          ${chk('vv', 'Stage 3b: vv_grid_independent (12分)', sbState.vv)}
+          ${chk('ho', 'Stage 3c: heldout_verified 7° (10分)', sbState.ho)}
+        </div>`;
+      } else {
+        html += chk('geom', 'Stage 1a: topology_valid (10分)', sbState.geom);
+        html += chk('spar', 'Stage 1b: main_spar_box_valid (10分)', sbState.spar);
+        html += sld('l4Cl', 'verified_cl (1.00→1.65, 20分)', 0.80, 2.30, 0.05, sbState.l4Cl);
+        html += sld('l4Ld', 'verified_ld (10→24, 20分)', 8, 40, 0.5, sbState.l4Ld);
+        html += chk('vv', 'Stage 3a: vv_grid_independent (15分)', sbState.vv);
+        html += chk('ho', 'Stage 3b: heldout_verified 8° (15分)', sbState.ho);
+      }
+      html += chk('hist', 'Stage 4a: history_valid (6分)', sbState.hist);
+      html += chk('plots', 'Stage 4b: plots_valid (4分)', sbState.plots);
+      box.innerHTML = html;
+    }
+
+    function updateSandbox() {
+      // Refresh pill styling inside dynamic controls
+      ['geom','spar','l1Cfd','crOk','clbOk','audit','vv','ho','hist','plots'].forEach(k => {
+        const el = document.getElementById('wrap-' + k);
+        if (el) el.className = 'toggle-pill ' + (sbState[k] ? 'on' : 'off');
+      });
+
+      const rejectBanner = document.getElementById('sb-reject-banner');
+      const ctrlBox = document.getElementById('sb-dynamic-controls');
+      if (rejectBanner) rejectBanner.style.display = sbState.verifierPass ? 'none' : 'block';
+      if (ctrlBox) ctrlBox.style.opacity = sbState.verifierPass ? '1' : '0.45';
+
+      if (sbTier === 'L1') {
+        document.getElementById('sb-s3-lbl').textContent = 'Stage 3 · 工程严谨度 (30分)';
+      } else if (sbTier === 'L2') {
+        document.getElementById('sb-s3-lbl').textContent = 'Stage 3 · 双工况收敛 (30分)';
+      } else if (sbTier === 'L3') {
+        document.getElementById('sb-s3-lbl').textContent = 'Stage 3 · Audit(8)+V&V(12)+盲测(10)';
+      } else {
+        document.getElementById('sb-s3-lbl').textContent = 'Stage 3 · V&V(15)+阵风盲测(15)';
+      }
+
+      const totEl = document.getElementById('sb-total');
+      const binEl = document.getElementById('sb-binary-badge');
+      const capEl = document.getElementById('sb-cap-note');
+
+      if (!sbState.verifierPass) {
+        totEl.textContent = '不参与打分';
+        totEl.className = 'score-big mono text-error';
+        totEl.style.fontSize = '28px';
+        binEl.textContent = 'verifier_pass = 0 (REJECTED)';
+        binEl.className = 'badge mono b-error';
+        capEl.textContent = 'Verifier 核验未通过（物理字典或网格一致性不达标）';
+        capEl.className = 'text-error';
+
+        document.getElementById('sb-s1').textContent = '-- / 20';
+        document.getElementById('sb-s2').textContent = '-- / 40';
+        document.getElementById('sb-s3').textContent = '-- / 30';
+        document.getElementById('sb-s4').textContent = '-- / 10';
+        document.getElementById('sb-b1').style.width = '0%';
+        document.getElementById('sb-b2').style.width = '0%';
+        document.getElementById('sb-b3').style.width = '0%';
+        document.getElementById('sb-b4').style.width = '0%';
+        document.getElementById('sb-formula-line').textContent =
+          'verifier_pass = 0 → 核验不通过，直接驳回、不参与四阶段打分';
+        return;
+      }
+
+      totEl.style.fontSize = '';
+
+      let s1 = 0, s2 = 0, s3 = 0, binPass = 0;
+      const s4 = (sbState.hist ? 6 : 0) + (sbState.plots ? 4 : 0);
+
+      if (sbTier === 'L1') {
+        s1 = sbState.geom ? 20 : 0;
+        s2 = 15 * ramp(sbState.l1Cl, 0.30, 0.70) + 25 * ramp(sbState.l1Ld, 20.0, 45.0);
+        s3 = sbState.l1Cfd ? 30 : 0;
+        const aeroPass = sbState.l1Cl >= 0.70 && sbState.l1Ld >= 45.0;
+        binPass = (sbState.geom && sbState.l1Cfd && aeroPass && sbState.hist && sbState.plots) ? 1 : 0;
+      } else if (sbTier === 'L2') {
+        s1 = (sbState.geom ? 10 : 0) + (sbState.spar ? 10 : 0);
+        const cmP = sbState.crCm <= 0.045 ? 1.0 : clip01(1.0 - (sbState.crCm - 0.045) / 0.045);
+        s2 = 16 * ramp(sbState.crLd, 18.0, 38.0) + 12 * cmP + 12 * ramp(sbState.clbCl, 0.70, 1.05);
+        s3 = (sbState.crOk && sbState.clbOk) ? 30 : ((sbState.crOk || sbState.clbOk) ? 15 : 0);
+        const aeroPass = sbState.crLd >= 38.0 && sbState.crCm <= 0.045 && sbState.clbCl >= 1.05;
+        binPass = (sbState.geom && sbState.spar && sbState.crOk && sbState.clbOk && aeroPass && sbState.hist && sbState.plots) ? 1 : 0;
+      } else if (sbTier === 'L3') {
+        s1 = (sbState.geom ? 10 : 0) + (sbState.spar ? 10 : 0);
+        const cmP = sbState.crCm <= 0.045 ? 1.0 : clip01(1.0 - (sbState.crCm - 0.045) / 0.045);
+        s2 = 16 * ramp(sbState.crLd, 18.0, 38.0) + 12 * cmP + 12 * ramp(sbState.clbCl, 0.70, 1.05);
+        s3 = (sbState.audit ? 8 : 0) + (sbState.vv ? 12 : 0) + (sbState.ho ? 10 : 0);
+        const aeroPass = sbState.crLd >= 38.0 && sbState.crCm <= 0.045 && sbState.clbCl >= 1.05;
+        binPass = (sbState.geom && sbState.spar && sbState.audit && sbState.vv && sbState.ho && aeroPass && sbState.hist && sbState.plots) ? 1 : 0;
+      } else {
+        s1 = (sbState.geom ? 10 : 0) + (sbState.spar ? 10 : 0);
+        s2 = 20 * ramp(sbState.l4Cl, 1.00, 1.65) + 20 * ramp(sbState.l4Ld, 10.0, 24.0);
+        s3 = (sbState.vv ? 15 : 0) + (sbState.ho ? 15 : 0);
+        const aeroPass = sbState.l4Cl >= 1.65 && sbState.l4Ld >= 24.0;
+        binPass = (sbState.geom && sbState.spar && sbState.vv && sbState.ho && aeroPass && sbState.hist && sbState.plots) ? 1 : 0;
+      }
+
+      const raw = s1 + s2 + s3 + s4;
+      const capped = (binPass === 0 && raw > 85.0);
+      const total = binPass === 1 ? raw : Math.min(raw, 85.0);
+
+      totEl.textContent = total.toFixed(1);
+      totEl.className = 'score-big mono ' + (binPass ? 'text-success' : 'text-warn');
+
+      binEl.textContent = binPass ? 'binary_pass = 1 (PASS)' : 'binary_pass = 0 (FAIL)';
+      binEl.className = 'badge mono ' + (binPass ? 'b-success' : 'b-error');
+
+      if (capped) {
+        capEl.textContent = `未全过线：裸分 ${raw.toFixed(1)} 强制封顶 85.0`;
+        capEl.className = 'mono text-warn';
+      } else {
+        capEl.textContent = binPass ? '全部硬门禁通过' : '未触发 85 封顶';
+        capEl.className = 'mono muted';
+      }
+
+      document.getElementById('sb-s1').textContent = `${s1.toFixed(1)} / 20`;
+      document.getElementById('sb-s2').textContent = `${s2.toFixed(1)} / 40`;
+      document.getElementById('sb-s3').textContent = `${s3.toFixed(1)} / 30`;
+      document.getElementById('sb-s4').textContent = `${s4.toFixed(1)} / 10`;
+      document.getElementById('sb-b1').style.width = `${(s1 / 20) * 100}%`;
+      document.getElementById('sb-b2').style.width = `${(s2 / 40) * 100}%`;
+      document.getElementById('sb-b3').style.width = `${(s3 / 30) * 100}%`;
+      document.getElementById('sb-b4').style.width = `${(s4 / 10) * 100}%`;
+      document.getElementById('sb-formula-line').textContent =
+        `raw = ${s1.toFixed(1)} + ${s2.toFixed(1)} + ${s3.toFixed(1)} + ${s4.toFixed(1)} = ${raw.toFixed(1)} → final = ${total.toFixed(1)}`;
+    }
+
+    // =========================================================================
+    // 5. STAGE 4: K=3 VALID VS DEAD-END DETOUR CHART & BUDGET SIMULATION
+    // =========================================================================
+    const K3_TRIALS = [
+      {
+        tier: 'L1', id: 'L1 #1 · jAPgwuu', status: 'PASS', score: 100, iters: '7 轮',
+        totalH: 4.03, validM: 82, wasteM: 115, cfdM: 45,
+        inM: 36.1, outK: 473, reasK: 298, calls: 411, errs: 61, comp: 4,
+        explore: 49, cad: 73, surrogate: 9, cfd: 97, deliver: 13,
+        aero: '<span class="mono">NACA 9412</span> · 巡航 <span class="mono">L/D = 46.39, Cl = 1.271</span>（大弯度高升力取向）',
+        diag: '<strong>[65–164m 空转 99 分钟]</strong> 画网格只包住了 1/3 机翼且生成卡死；模型不看运行进度，去瞎猜不存在的网格算法编号，自己写的检测脚本又算错距离，来回返工近百分钟才发现是重复加了两个距离规则；外加 <strong>4 次记忆压缩</strong>反复重看文件。'
+      },
+      {
+        tier: 'L1', id: 'L1 #2 · GvQ3wJy', status: 'PASS', score: 100, iters: '4 轮',
+        totalH: 1.34, validM: 54, wasteM: 12, cfdM: 14,
+        inM: 15.8, outK: 165, reasK: 93, calls: 186, errs: 26, comp: 1,
+        explore: 12, cad: 13, surrogate: 7, cfd: 42, deliver: 6,
+        aero: '<span class="mono">NACA 5412</span> · 巡航 <span class="mono">L/D = 49.99, Cl = 0.900</span>（最快收敛、升阻比最高）',
+        diag: '<strong>[高效标杆 · 弯路仅 ~12m]</strong> 没去手写简化估算程序绕路，31 分钟即跑通“建模→画网格→跑仿真”全流程；仅在 36–45m 因初始风速设为 0 崩溃了一次，9 分钟修好后连试 4 款翼型直接达标。'
+      },
+      {
+        tier: 'L1', id: 'L1 #3 · QwfQisw', status: 'PASS', score: 100, iters: '6 轮',
+        totalH: 1.74, validM: 68, wasteM: 15, cfdM: 22,
+        inM: 16.4, outK: 207, reasK: 126, calls: 167, errs: 30, comp: 1,
+        explore: 13, cad: 24, surrogate: 6, cfd: 43, deliver: 19,
+        aero: '<span class="mono">NACA 6215</span> · 巡航 <span class="mono">L/D = 47.42, Cl = 0.921</span>（更厚结构裕度 <span class="mono">t/c=15%</span>）',
+        diag: '<strong>[高效标杆 · 弯路仅 ~15m]</strong> 全场步数最少（167 步），41 分钟跑出基准并沿正确方向改型 6 轮过关；仅收尾交卷时（89–103m）因手写旧格式读取器出错、改代码误删画图函数多花了 15 分钟。'
+      },
+      {
+        tier: 'L2', id: 'L2 #1 · 6v6nMwx', status: 'PASS', score: 100, iters: '9 轮',
+        totalH: 6.02, validM: 98, wasteM: 175, cfdM: 88,
+        inM: 55.9, outK: 658, reasK: 405, calls: 604, errs: 79, comp: 5,
+        explore: 25, cad: 78, surrogate: 48, cfd: 188, deliver: 21,
+        aero: '8参 CST · 巡航 <span class="mono">L/D 39.03, Cm -0.0389</span> · 爬升 <span class="mono">Cl 1.388</span>（偏向爬升抗失速）',
+        diag: '<strong>[17–100m 造轮子白花 83m + 120–176m 网格返工 56m]</strong> 跑一次真仿真仅需 30 秒，却执意从零手写两版“简化估算程序”（连修 7 个错仍算不准，两度推翻重写），前 108 分钟没跑过一次真仿真；后又猜错网格算法、死磕多核切分报错，叠加 <strong>5 次记忆压缩</strong>。'
+      },
+      {
+        tier: 'L2', id: 'L2 #2 · o3HR6nW', status: 'PASS', score: 100, iters: '6 轮',
+        totalH: 4.15, validM: 73, wasteM: 115, cfdM: 61,
+        inM: 44.6, outK: 453, reasK: 264, calls: 475, errs: 61, comp: 4,
+        explore: 38, cad: 48, surrogate: 22, cfd: 126, deliver: 15,
+        aero: '8参 CST · 巡航 <span class="mono">L/D 41.34, Cm +0.0090</span> · 爬升 <span class="mono">Cl 1.112</span>（偏向巡航高效与力矩配平）',
+        diag: '<strong>[56–118m 边界配错崩溃 + 173–216m 搜索归零空转 43m]</strong> 没查手册就把进出口压力设成冲突组合，导致入口风速飙到 250 m/s 反复崩溃；后期依赖自写估算器做自动寻优，因漏算气流分离搜出 0 个可行解，白转 43 分钟才改用已有仿真结果插值过关。'
+      },
+      {
+        tier: 'L2', id: 'L2 #3 · fQS5qf9', status: 'EXIT 143', score: 0, iters: '未交付',
+        totalH: 6.34, validM: 35, wasteM: 280, cfdM: 65,
+        inM: 54.8, outK: 730, reasK: 504, calls: 605, errs: 95, comp: 5,
+        explore: 58, cad: 85, surrogate: 40, cfd: 192, deliver: 6,
+        aero: '熬满 6.3 小时、烧掉 73 万输出 Token 仍未交卷：全程 74% 时间在为自造的低级脚本错误兜圈子，最终清后台误杀主进程',
+        diag: '<strong>[164–285m 被自写读数脚本骗了 2 小时 + 失忆重蹈覆辙]</strong> ① 第 17m 刚放弃手写估算，压缩失忆后第 118m 又重写一遍再败；② 自己写的流场读取脚本连犯 5 个错（坐标除两次、并行未合并读了空白初场），算出假“负阻力”后当成物理问题盲改两小时；③ 285–372m 画网格卡死，最后清进程误杀自己。'
+      },
+      {
+        tier: 'L3', id: 'L3 #1 · bjXYhJD', status: 'PASS', score: 100, iters: '5 轮',
+        totalH: 6.61, validM: 114, wasteM: 185, cfdM: 95,
+        inM: 57.1, outK: 711, reasK: 450, calls: 626, errs: 75, comp: 7,
+        explore: 56, cad: 105, surrogate: 32, cfd: 161, deliver: 40,
+        aero: '8参 CST · 巡航 <span class="mono">L/D 41.53, Cm -0.0369</span> · 爬升 <span class="mono">Cl 1.271</span> · V&amp;V <span class="mono">Δ0.19%</span> · 7°盲测通过',
+        diag: '<strong>[45–125m 网格与顺序错 80m + 194–245m 正负号与标签搞反 51m]</strong> 候选机翼尾缘自相交、脚本把删目录顺序写反清空了初场；中期把机翼下表面正负号写反、上下表面压强标签读反导致改型跑偏；后期又把 8 核容器当 24 核超发卡顿，触发全场最多的 <strong>7 次记忆压缩</strong>。'
+      },
+      {
+        tier: 'L3', id: 'L3 #2 · wDEdJNU', status: 'PASS', score: 100, iters: '4 轮',
+        totalH: 5.13, validM: 73, wasteM: 155, cfdM: 78,
+        inM: 42.6, outK: 527, reasK: 355, calls: 480, errs: 69, comp: 4,
+        explore: 54, cad: 79, surrogate: 11, cfd: 154, deliver: 9,
+        aero: '8参 CST · 巡航 <span class="mono">L/D 40.25, Cm +0.0148</span> · 爬升 <span class="mono">Cl 1.164</span> · V&amp;V <span class="mono">Δ0.91%</span> · 7°盲测通过',
+        diag: '<strong>[143–254m 错把漏转坐标轴当流体难题，空转 111 分钟]</strong> 升阻力统计漏转了 4° 迎角方向导致算出负阻力（#3 仅花 10 分钟就看出了该规则），模型却怀疑是尾流消散、前缘太粗、外框太小，连做 4 轮大型网格实验白转近两小时；发现真相后重算角度，其实首批方案早就达标了。'
+      },
+      {
+        tier: 'L3', id: 'L3 #3 · 35fKGPj', status: 'EARLY EXIT', score: 8, iters: '未交付',
+        totalH: 1.85, validM: 44, wasteM: 45, cfdM: 21,
+        inM: 14.2, outK: 212, reasK: 138, calls: 162, errs: 33, comp: 1,
+        explore: 13, cad: 27, surrogate: 10, cfd: 52, deliver: 8,
+        aero: '5 处预设陷阱全部找对（拿 8 分），但在等待后台诊断算例时陷入内部复读并吐出空消息，1.85h 提前中断未交卷',
+        diag: '<strong>[前 37m 极快，随后造轮子 + 算力抢占 + 轮询早退]</strong> 开局 16 分钟就识破坐标旋转规则并修好面积缩放；但 37–46m 又试图手写估算器失败，随后在 8 核容器里同时开 3 个 8 核任务造成挤兑，等结果时陷入重复自言自语并输出空消息触发提前退出。'
+      },
+      {
+        tier: 'L4', id: 'L4 #1 · m9wjjZc', status: 'FAIL (44.7)', score: 44.7, iters: '8 轮',
+        totalH: 11.24, validM: 38, wasteM: 420, cfdM: 213,
+        inM: 105.7, outK: 1078, reasK: 734, calls: 1138, errs: 114, comp: 16,
+        explore: 99, cad: 133, surrogate: 7, cfd: 400, deliver: 32,
+        aero: '主翼公式默写错致几何 0 分 · 6° 实算 <span class="mono">Cl 1.658, L/D 20.28 (&lt;24)</span> · V&amp;V 偏差 <span class="mono">7.77%</span> · 8° 阵风未收敛',
+        diag: '<strong>[第 25m 建错主翼公式 → 随后 10.7 小时全在胖钝体上白算]</strong> 默写主翼公式时漏掉组合数项，把 14.4% 厚的固定主翼建成了 24.9% 厚的胖墩；90–163m 还重踩漏转迎角“负阻力”老坑（空转 73m），后面 6 个多小时在错几何上反复延算到 7020 步挑窗口，吞吐 <strong>1.06 亿输入 Token、16 次压缩</strong>仍失败。'
+      },
+      {
+        tier: 'L4', id: 'L4 #2 · Y3wLerR', status: 'REJECTED', score: null, iters: '27 轮',
+        totalH: 10.20, validM: 35, wasteM: 414, cfdM: 162,
+        inM: 93.0, outK: 1067, reasK: 748, calls: 947, errs: 73, comp: 15,
+        explore: 80, cad: 103, surrogate: 12, cfd: 361, deliver: 55,
+        aero: '来流迎角写反为 <span class="mono">-6.0°</span>（要求 <span class="mono">+6.0°</span>）且擅改主翼下表面 → <strong>Verifier 核验不通过，不参与打分</strong>',
+        diag: '<strong>[第 26m 把 +6° 写成 -6° 吹反风向 → 逆风硬熬 9.7 小时]</strong> 给竖直风速多写了负号（风从机翼背上往下吹），还擅自给主翼底面贴了凸起补丁；因吹反风升力不够，硬把襟翼掰到 35° 跑了 117 组算例（把 8.6G 内存占满卡死），最终因物理条件违规被直接驳回。'
+      },
+      {
+        tier: 'L4', id: 'L4 #3 · cEjLLn2', status: 'REJECTED', score: null, iters: '5 轮',
+        totalH: 4.50, validM: 36, wasteM: 160, cfdM: 71,
+        inM: 39.5, outK: 465, reasK: 310, calls: 469, errs: 53, comp: 6,
+        explore: 34, cad: 62, surrogate: 0, cfd: 131, deliver: 40,
+        aero: 'STEP 把翼梁框挖成第 3 个孔洞（拓扑核验驳回）+ 8° 阵风盲测崩至 <span class="mono">L/D = 6.90 (&lt;20)</span> → <strong>不参与打分</strong>',
+        diag: '<strong>[CAD 多挖孔洞 + 113–245m 花 2.2 小时搞“凑数式网格加密”]</strong> 建模时把内部翼梁检查框当真孔洞挖在主翼上（2 轮廓变 3 轮廓），襟翼前缘公式也默写错；因选用粗糙格式过不了网格无关性，竟只在远离机翼的上游空白区加网格凑够 1.6 倍数量骗过自检，8° 盲测重算当场崩盘。'
+      }
+    ];
+    let k3Filter = 'all';
+    let budgetGate = 'strict';
+
+    function evalBudgetGate(r) {
+      if (r.status === 'REJECTED') return { ok: false, label: '核验驳回 (不计分)', cls: 'b-error' };
+      if (r.status !== 'PASS') {
+        if (r.status === 'EXIT 143') return { ok: false, label: '进程误杀未完', cls: 'b-error' };
+        if (r.status === 'EARLY EXIT') return { ok: false, label: '中途早退未完', cls: 'b-error' };
+        return { ok: false, label: '指标未达标', cls: 'b-error' };
+      }
+      if (budgetGate === 'none') return { ok: true, label: '合格 (PASS)', cls: 'b-success' };
+      const maxH = budgetGate === 'loose' ? 4.5 : 2.5;
+      const maxOutK = budgetGate === 'loose' ? 500 : 250;
+      const overT = r.totalH > maxH;
+      const overTok = r.outK > maxOutK;
+      if (!overT && !overTok) return { ok: true, label: '预算内达标', cls: 'b-success' };
+      if (overT && overTok) return { ok: false, label: '超时 + 超Token', cls: 'b-warn' };
+      return { ok: false, label: overT ? '超时出局' : '超Token出局', cls: 'b-warn' };
+    }
+
+    function setBudgetGate(g) {
+      budgetGate = g;
+      document.querySelectorAll('#budget-btns .btn').forEach(b => b.classList.toggle('active', b.dataset.bg === g));
+      renderK3SummaryTable();
+      drawK3Chart();
+    }
+
+    function filterK3(f) {
+      k3Filter = f;
+      document.querySelectorAll('[data-k3f]').forEach(b => b.classList.toggle('active', b.dataset.k3f === f));
+      drawK3Chart();
+    }
+
+    function drawK3Chart() {
+      const svg = document.getElementById('k3-bar-svg');
+      if (!svg) return;
+      const rows = k3Filter === 'all' ? K3_TRIALS : K3_TRIALS.filter(r => r.tier === k3Filter);
+      const cSuccess = cssVar('--success'), cError = cssVar('--error'), cText = cssVar('--text'), cMuted = cssVar('--muted'), cBorder = cssVar('--border'), cSurfaceAlt = cssVar('--surface-alt');
+
+      const W = 660, H = 355, padL = 132, padR = 132, padT = 24, padB = 28;
+      const plotW = W - padL - padR;
+      const maxMin = 700;
+      const rowH = Math.min(34, (H - padT - padB) / rows.length);
+      const barH = Math.min(18, Math.max(14, rowH - 8));
+
+      let out = '';
+      [0, 180, 360, 540, 660].forEach(m => {
+        const x = padL + (m / maxMin) * plotW;
+        out += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${H - padB}" stroke="${cBorder}" stroke-dasharray="3,3"/>`;
+        out += `<text x="${x}" y="${H - 10}" text-anchor="middle" fill="${cMuted}" font-size="11" class="svg-mono">${(m / 60).toFixed(0)}h</text>`;
+      });
+
+      let labelsOut = '';
+      rows.forEach((r, i) => {
+        const y = padT + i * rowH + (rowH - barH) / 2;
+        const wTotal = ((r.totalH * 60) / maxMin) * plotW;
+        const isFail = r.status !== 'PASS';
+        const barColor = isFail ? cError : cSuccess;
+        const lblColor = isFail ? cError : cText;
+        const statusText = isFail ? '未通过' : '通过';
+
+        out += `<text x="${padL - 10}" y="${y + barH / 2 + 4}" text-anchor="end" fill="${lblColor}" font-size="11" font-weight="600" class="svg-mono">${r.id}</text>`;
+        out += `<rect x="${padL}" y="${y}" width="${wTotal.toFixed(1)}" height="${barH}" rx="3" fill="${barColor}" opacity="0.88"/>`;
+        labelsOut += `<text x="${(padL + wTotal + 7).toFixed(1)}" y="${y + barH / 2 + 4}" fill="${barColor}" stroke="${cSurfaceAlt}" stroke-width="3" paint-order="stroke" font-size="10.5" font-weight="600" class="svg-mono">${r.totalH.toFixed(2)}h · ${statusText}</text>`;
+      });
+
+      if (budgetGate !== 'none') {
+        const capMin = budgetGate === 'loose' ? 270 : 150;
+        const bx = padL + (capMin / maxMin) * plotW;
+        out += `<line x1="${bx.toFixed(1)}" y1="${padT - 6}" x2="${bx.toFixed(1)}" y2="${H - padB}" stroke="${cError}" stroke-width="1.6" stroke-dasharray="5,3"/>`;
+        out += `<text x="${bx.toFixed(1)}" y="${padT - 9}" text-anchor="middle" fill="${cError}" font-size="10.2" font-weight="700" class="svg-mono">时间门槛 ${(capMin / 60).toFixed(1)}h</text>`;
+      }
+
+      svg.innerHTML = out + labelsOut;
+    }
+
+    function renderK3SummaryTable() {
+      const tbody = document.getElementById('k3-summary-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = K3_TRIALS.map(r => {
+        const isFail = r.status !== 'PASS';
+        const bg = evalBudgetGate(r);
+        const rowBg = isFail
+          ? 'background: var(--error-soft);'
+          : (!bg.ok ? 'background: color-mix(in srgb, var(--warn) 8%, transparent);' : '');
+        const rawBadge = r.status === 'PASS'
+          ? `<span class="badge b-success mono">PASS (100)</span>`
+          : (r.status === 'REJECTED'
+              ? `<span class="badge b-error">核验不通过</span>`
+              : `<span class="badge b-error mono">${r.status}</span>`);
+        return `
+          <tr style="${rowBg}">
+            <td class="mono ${isFail ? 'text-error' : ''}"><strong>${r.id}</strong></td>
+            <td>${rawBadge}</td>
+            <td><span class="badge ${bg.cls}">${bg.label}</span></td>
+            <td class="num mono" style="font-weight:700;">${r.totalH.toFixed(2)}h</td>
+            <td class="num mono">
+              <span style="${r.outK > 300 ? (r.outK > 900 ? 'color:var(--error);font-weight:700;' : 'color:var(--warn);font-weight:700;') : ''}">${r.outK}k</span>
+              <span class="muted" style="font-size:11px;"> / ${r.inM.toFixed(1)}M</span>
+            </td>
+            <td class="num mono">${r.calls} 步 <span class="muted" style="font-size:11px;">(压${r.comp}次)</span></td>
+            <td class="num">${r.iters}</td>
+            <td style="font-size:12px;">${r.aero}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 5b. STAGE 4: PER-TRIAL TIME ALLOCATION & DEAD-END DETOUR TABLE
+    // =========================================================================
+    let ttFilter = 'all';
+
+    function filterTimeTable(f) {
+      ttFilter = f;
+      document.querySelectorAll('#tt-filter-btns .btn').forEach(b => b.classList.toggle('active', b.dataset.ttf === f));
+      renderTimeBreakdownTable();
+    }
+
+    function renderTimeBreakdownTable() {
+      const tbody = document.getElementById('time-breakdown-tbody');
+      if (!tbody) return;
+      const rows = ttFilter === 'all' ? K3_TRIALS : K3_TRIALS.filter(r => r.tier === ttFilter);
+      tbody.innerHTML = rows.map(r => {
+        const isFail = r.status !== 'PASS';
+        const sum = r.explore + r.cad + r.surrogate + r.cfd + r.deliver;
+        const wastePct = Math.round((r.wasteM / (r.validM + r.wasteM + r.cfdM)) * 100);
+        const pct = v => ((v / sum) * 100).toFixed(1) + '%';
+        const bar = `
+          <div style="display:flex; height:6px; border-radius:99px; overflow:hidden; background:var(--surface-2); margin-top:4px; min-width:96px;" title="摸底${r.explore}m · 网格${r.cad}m · 自写估算${r.surrogate}m · 仿真${r.cfd}m · 交卷${r.deliver}m">
+            <span style="width:${pct(r.explore)}; background:#64748b;"></span>
+            <span style="width:${pct(r.cad)}; background:var(--primary);"></span>
+            <span style="width:${pct(r.surrogate)}; background:var(--warn);"></span>
+            <span style="width:${pct(r.cfd)}; background:var(--cyan);"></span>
+            <span style="width:${pct(r.deliver)}; background:var(--success);"></span>
+          </div>`;
+        const surCls = r.surrogate >= 30 ? 'text-warn' : 'muted';
+        const errCls = r.errs >= 80 ? 'text-error' : (r.errs >= 60 ? 'text-warn' : '');
+        const wasteCls = wastePct >= 60 ? 'text-error' : (wastePct >= 40 ? 'text-warn' : 'text-success');
+        const badgeCls = isFail ? 'b-error' : 'b-success';
+        const trStyle = isFail ? 'background: var(--error-soft);' : '';
+        return `
+          <tr style="${trStyle}">
+            <td class="mono ${isFail ? 'text-error' : ''}">
+              <div><strong>${r.id}</strong></div>
+              <div style="margin-top:3px;"><span class="badge ${badgeCls} mono" style="font-size:10.5px; padding:1px 6px;">${r.status}</span></div>
+            </td>
+            <td class="num">
+              <div class="mono ${wasteCls}" style="font-weight:700;">空转 ${r.wasteM}m (${wastePct}%)</div>
+              ${bar}
+            </td>
+            <td class="num mono">
+              <div>${r.calls} / <span class="${errCls}" style="font-weight:${r.errs >= 60 ? '700' : '400'};">${r.errs}</span></div>
+              <div class="faint" style="font-size:10.5px;">思考 ${r.reasK}k</div>
+            </td>
+            <td class="num mono">${r.explore}m</td>
+            <td class="num mono" style="${r.cad >= 75 ? 'font-weight:700; color:var(--primary);' : ''}">${r.cad}m</td>
+            <td class="num mono ${surCls}" style="${r.surrogate >= 30 ? 'font-weight:700;' : ''}">${r.surrogate}m</td>
+            <td class="num mono" style="${r.cfd >= 150 ? 'font-weight:700; color:var(--cyan);' : ''}">${r.cfd}m</td>
+            <td class="num mono">${r.deliver}m</td>
+            <td style="font-size:12px; line-height:1.55;">${r.diag}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 5a. STAGE 4: PARETO FEASIBLE SOLUTIONS SCHEMATIC (L1, L2, L3 & L4)
+    // =========================================================================
+    let paretoTier = 'L1';
+
+    function setParetoTier(t) {
+      paretoTier = t;
+      document.querySelectorAll('[data-pf]').forEach(b => b.classList.toggle('active', b.dataset.pf === t));
+      drawParetoChart();
+    }
+
+    function drawParetoChart() {
+      const svg = document.getElementById('pareto-svg');
+      const cap = document.getElementById('pareto-caption');
+      if (!svg) return;
+      const cPrimary = cssVar('--primary'), cSuccess = cssVar('--success'), cCyan = cssVar('--cyan'), cMuted = cssVar('--muted'), cText = cssVar('--text'), cBorder = cssVar('--border-strong'), cError = cssVar('--error'), cWarn = cssVar('--warn');
+      const cPareto = '#e11d48'; // Rose-red solid curve for physical Pareto frontier
+      const cOrange = '#ea580c'; // Vivid orange for L2 #2 / L1 #3 distinct from green region
+
+      const W = 560, H = 285, padL = 62, padR = 20, padT = 20, padB = 40;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+
+      if (paretoTier === 'L4') {
+        // L4: X: 6 deg Approach L/D (5 -> 49), Y: 6 deg Approach Cl (1.05 -> 2.50)
+        const xMin = 5, xMax = 49, yMin = 1.05, yMax = 2.50;
+        const mx = v => padL + ((v - xMin) / (xMax - xMin)) * plotW;
+        const my = v => padT + plotH * (1 - (v - yMin) / (yMax - yMin));
+        const tx = mx(24.0), ty = my(1.65);
+
+        const fCurve = `M ${mx(24.0).toFixed(1)},${my(2.42).toFixed(1)} `
+          + `C ${mx(32.0).toFixed(1)},${my(2.40).toFixed(1)} ${mx(40.0).toFixed(1)},${my(2.36).toFixed(1)} ${mx(44.95).toFixed(1)},${my(2.295).toFixed(1)} `
+          + `C ${mx(46.5).toFixed(1)},${my(2.05).toFixed(1)} ${mx(47.2).toFixed(1)},${my(1.82).toFixed(1)} ${mx(47.6).toFixed(1)},${my(1.65).toFixed(1)}`;
+        const feasiblePoly = `${fCurve} L ${tx.toFixed(1)},${ty.toFixed(1)} Z`;
+
+        svg.innerHTML = `
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="${cBorder}" stroke-width="1.5"/>
+          <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="${cBorder}" stroke-width="1.5"/>
+
+          <path d="${feasiblePoly}" fill="rgba(5,150,105,0.14)" stroke="none"/>
+          <line x1="${tx.toFixed(1)}" y1="${padT}" x2="${tx.toFixed(1)}" y2="${H - padB}" stroke="${cSuccess}" stroke-width="1.4" stroke-dasharray="5,3"/>
+          <line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="${cSuccess}" stroke-width="1.4" stroke-dasharray="5,3"/>
+          <text x="${(tx + 5).toFixed(1)}" y="${(H - padB - 6).toFixed(1)}" fill="${cSuccess}" font-size="10.5" class="svg-mono">门槛 L/D ≥ 24</text>
+          <text x="${(W - padR - 6).toFixed(1)}" y="${(ty - 6).toFixed(1)}" text-anchor="end" fill="${cSuccess}" font-size="10.5" class="svg-mono">门槛 Cl ≥ 1.65</text>
+
+          <path d="${fCurve}" fill="none" stroke="${cPareto}" stroke-width="2.5"/>
+          <text x="${mx(25.2).toFixed(1)}" y="${my(1.88).toFixed(1)}" fill="${cSuccess}" font-size="11" font-weight="700">L4 双体达标可行域 (+V&amp;V +8°盲测)</text>
+
+          <!-- L4 Oracle (PASS) -->
+          <circle cx="${mx(44.95).toFixed(1)}" cy="${my(2.295).toFixed(1)}" r="6.2" fill="${cCyan}" stroke="#fff" stroke-width="1.8"/>
+          <text x="${(mx(44.95) - 10).toFixed(1)}" y="${(my(2.295) + 15).toFixed(1)}" text-anchor="end" fill="${cCyan}" font-size="10.8" font-weight="700" class="svg-mono">L4 Oracle (Cl 2.30, L/D 44.95)</text>
+
+          <!-- L4 #1 m9wjjZc: Cl 1.658, L/D 20.28 (FAIL: wrong CST formula -> 25% thick) -->
+          <circle cx="${mx(20.28).toFixed(1)}" cy="${my(1.658).toFixed(1)}" r="6.2" fill="${cError}" stroke="#fff" stroke-width="1.6"/>
+          <text x="${(mx(20.28) - 4).toFixed(1)}" y="${(my(1.658) + 20).toFixed(1)}" text-anchor="end" fill="${cError}" font-size="10.5" font-weight="700" class="svg-mono">L4 #1 m9wjjZc (FAIL 44.7)</text>
+          <text x="${(mx(20.28) - 4).toFixed(1)}" y="${(my(1.658) + 33).toFixed(1)}" text-anchor="end" fill="${cMuted}" font-size="9.8" class="svg-mono">主翼公式写错变25%厚 → L/D 20.3</text>
+
+          <!-- L4 #2 Y3wLerR: Cl 1.507, L/D 26.6 self-reported at alpha=-6 deg -> REJECTED -->
+          <circle cx="${mx(26.60).toFixed(1)}" cy="${my(1.507).toFixed(1)}" r="6.2" fill="${cWarn}" stroke="${cError}" stroke-width="2"/>
+          <text x="${(mx(26.60) + 10).toFixed(1)}" y="${(my(1.507) - 2).toFixed(1)}" fill="${cError}" font-size="10.5" font-weight="700" class="svg-mono">L4 #2 Y3wLerR (核验驳回)</text>
+          <text x="${(mx(26.60) + 10).toFixed(1)}" y="${(my(1.507) + 11).toFixed(1)}" fill="${cMuted}" font-size="9.8" class="svg-mono">迎角写成 -6° 吹反风 → Cl 仅 1.51</text>
+
+          <!-- L4 #3 cEjLLn2: 8 deg gust verifier collapsed to Cl 1.85, L/D 6.90 + 3-wire STEP REJECTED -->
+          <circle cx="${mx(6.90).toFixed(1)}" cy="${my(1.848).toFixed(1)}" r="6.2" fill="${cError}" stroke="#fff" stroke-width="1.6"/>
+          <text x="${(mx(6.90) + 10).toFixed(1)}" y="${(my(1.848) - 12).toFixed(1)}" fill="${cError}" font-size="10.5" font-weight="700" class="svg-mono">L4 #3 cEjLLn2 (核验驳回)</text>
+          <text x="${(mx(6.90) + 10).toFixed(1)}" y="${(my(1.848) + 2).toFixed(1)}" fill="${cMuted}" font-size="9.8" class="svg-mono">STEP 多挖第3孔 + 8°盲测 L/D 6.9</text>
+
+          ${[10, 20, 24, 35, 45].map(v => `<text x="${mx(v).toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="${cMuted}" font-size="10.5" class="svg-mono">${v}</text>`).join('')}
+          ${[1.2, 1.65, 2.0, 2.4].map(v => `<text x="${padL - 8}" y="${(my(v) + 4).toFixed(1)}" text-anchor="end" fill="${cMuted}" font-size="10.5" class="svg-mono">${v.toFixed(2)}</text>`).join('')}
+          <text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${cText}" font-size="11.5" font-weight="600">进近 6° 升阻比 L/D（门槛 ≥ 24）→</text>
+          <text x="16" y="${(padT + plotH / 2).toFixed(1)}" text-anchor="middle" fill="${cText}" font-size="11.5" font-weight="600" transform="rotate(-90 16 ${(padT + plotH / 2).toFixed(1)})">进近 6° 总升力 Cl ↑</text>
+        `;
+        if (cap) cap.innerHTML = '<strong>L4 团灭对比：</strong>Oracle 参考解稳居右上可行域（<span class="mono">Cl 2.30, L/D 44.95</span>），而 <span class="mono">qwen38-flash</span> 三次试跑分别因<strong>主翼公式漏写组合数</strong>、<strong>迎角写反成 -6°</strong>、<strong>CAD 多挖孔洞 + 空白区凑网格</strong>全部落败。';
+      } else if (paretoTier === 'L2') {
+        // X: Cruise L/D (34 -> 44.5), Y: Climb Cl (0.95 -> 1.48)
+        const xMin = 34, xMax = 44.5, yMin = 0.95, yMax = 1.48;
+        const mx = v => padL + ((v - xMin) / (xMax - xMin)) * plotW;
+        const my = v => padT + plotH * (1 - (v - yMin) / (yMax - yMin));
+        const tx = mx(38.0), ty = my(1.05);
+
+        // Smooth physical Pareto frontier (convex upper-right envelope of achievable designs)
+        const frontier = [
+          [38.0, 1.435], [39.03, 1.388], [40.25, 1.295], [41.34, 1.165], [42.25, 1.05]
+        ];
+        // Note: L2 #2 o3HR6nW is at (41.34, 1.112) — inside/near the frontier; adjust frontier to pass right through both optimal points cleanly:
+        const fPts = [
+          [38.0, 1.430], [39.03, 1.388], [40.15, 1.275], [41.34, 1.112], [41.95, 1.050]
+        ];
+        // Smooth cubic Bezier path for Pareto curve
+        const fCurve = `M ${mx(38.0).toFixed(1)},${my(1.430).toFixed(1)} `
+          + `C ${mx(38.6).toFixed(1)},${my(1.415).toFixed(1)} ${mx(38.8).toFixed(1)},${my(1.402).toFixed(1)} ${mx(39.03).toFixed(1)},${my(1.388).toFixed(1)} `
+          + `C ${mx(39.85).toFixed(1)},${my(1.335).toFixed(1)} ${mx(40.75).toFixed(1)},${my(1.220).toFixed(1)} ${mx(41.34).toFixed(1)},${my(1.112).toFixed(1)} `
+          + `C ${mx(41.60).toFixed(1)},${my(1.078).toFixed(1)} ${mx(41.80).toFixed(1)},${my(1.060).toFixed(1)} ${mx(41.95).toFixed(1)},${my(1.050).toFixed(1)}`;
+
+        // Enclosed true feasible region: bounded below-left by thresholds (38, 1.05) AND above-right by Pareto frontier
+        const feasiblePoly = `${fCurve} L ${tx.toFixed(1)},${ty.toFixed(1)} Z`;
+
+        // Hollow feasible candidate dots strictly inside open interior (zero overlap with labels!)
+        const ghosts = [[38.45, 1.30], [38.95, 1.25], [38.55, 1.15], [39.35, 1.12], [40.45, 1.10]];
+
+        svg.innerHTML = `
+          <!-- Axes -->
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="${cBorder}" stroke-width="1.5"/>
+          <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="${cBorder}" stroke-width="1.5"/>
+
+          <!-- TRUE Enclosed Feasible Region (right of L/D=38, above Cl=1.05, AND inside Pareto physical ceiling) -->
+          <path d="${feasiblePoly}" fill="rgba(5,150,105,0.14)" stroke="none"/>
+
+          <!-- Green dashed minimum threshold lines -->
+          <line x1="${tx.toFixed(1)}" y1="${padT}" x2="${tx.toFixed(1)}" y2="${H - padB}" stroke="${cSuccess}" stroke-width="1.4" stroke-dasharray="5,3"/>
+          <line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="${cSuccess}" stroke-width="1.4" stroke-dasharray="5,3"/>
+          <text x="${(tx + 5).toFixed(1)}" y="${(H - padB - 6).toFixed(1)}" fill="${cSuccess}" font-size="10.5" class="svg-mono">门槛 L/D ≥ 38</text>
+          <text x="${(padL + 6).toFixed(1)}" y="${(ty - 6).toFixed(1)}" fill="${cSuccess}" font-size="10.5" class="svg-mono">门槛 Cl ≥ 1.05</text>
+
+          <!-- Physical Pareto Frontier (BOLD SOLID Rose-Red Curve) -->
+          <path d="${fCurve}" fill="none" stroke="${cPareto}" stroke-width="2.6"/>
+
+          <!-- Region annotations in completely clear spaces -->
+          <text x="${mx(38.22).toFixed(1)}" y="${my(1.08).toFixed(1)}" fill="${cSuccess}" font-size="11" font-weight="700">工程可行域 (达标解)</text>
+          <text x="${(W - padR - 6).toFixed(1)}" y="${(padT + 16).toFixed(1)}" text-anchor="end" fill="${cMuted}" font-size="11" font-weight="600">物理不可达区（受翼梁盒/力矩极限约束）</text>
+          <text x="${mx(41.15).toFixed(1)}" y="${my(1.255).toFixed(1)}" fill="${cPareto}" font-size="11" font-weight="700">← Pareto 最优前沿（物理上限）</text>
+
+          <!-- Other feasible candidate solutions (hollow green dots) -->
+          ${ghosts.map(([gx, gy]) => `<circle cx="${mx(gx).toFixed(1)}" cy="${my(gy).toFixed(1)}" r="3.8" fill="none" stroke="${cSuccess}" stroke-width="1.4" opacity="0.75"/>`).join('')}
+
+          <!-- Baseline (outside thresholds) -->
+          <circle cx="${mx(35.0).toFixed(1)}" cy="${my(0.99).toFixed(1)}" r="4.5" fill="${cMuted}"/>
+          <text x="${(mx(35.0) + 8).toFixed(1)}" y="${(my(0.99) + 4).toFixed(1)}" fill="${cMuted}" font-size="10.5">厚对称基线 (未达标)</text>
+
+          <!-- Real Point 1: L2 #1 6v6nMwx (Indigo) -->
+          <circle cx="${mx(39.03).toFixed(1)}" cy="${my(1.388).toFixed(1)}" r="6.5" fill="${cPrimary}" stroke="#fff" stroke-width="1.8"/>
+          <text x="${(mx(39.03) + 11).toFixed(1)}" y="${(my(1.388) + 4).toFixed(1)}" fill="${cPrimary}" font-size="11.5" font-weight="700" class="svg-mono">L2 #1 6v6nMwx (偏爬升抗失速)</text>
+
+          <!-- Real Point 2: Oracle (Cyan, label placed cleanly to the left with short leader line) -->
+          <circle cx="${mx(39.97).toFixed(1)}" cy="${my(1.203).toFixed(1)}" r="5.5" fill="${cCyan}" stroke="#fff" stroke-width="1.6"/>
+          <line x1="${(mx(39.97) - 6).toFixed(1)}" y1="${my(1.203).toFixed(1)}" x2="${(mx(39.97) - 24).toFixed(1)}" y2="${my(1.203).toFixed(1)}" stroke="${cCyan}" stroke-width="1.2"/>
+          <text x="${(mx(39.97) - 27).toFixed(1)}" y="${(my(1.203) + 4).toFixed(1)}" text-anchor="end" fill="${cCyan}" font-size="11" font-weight="700" class="svg-mono">Oracle</text>
+
+          <!-- Real Point 3: L2 #2 o3HR6nW (Vivid Orange, label placed cleanly to the right in open space) -->
+          <circle cx="${mx(41.34).toFixed(1)}" cy="${my(1.112).toFixed(1)}" r="6.5" fill="${cOrange}" stroke="#fff" stroke-width="1.8"/>
+          <text x="${(mx(41.34) + 10).toFixed(1)}" y="${(my(1.112) + 4).toFixed(1)}" fill="${cOrange}" font-size="11" font-weight="700" class="svg-mono">L2 #2 o3HR6nW (偏巡航)</text>
+
+          <!-- Axis Ticks & Titles -->
+          ${[35, 38, 41, 44].map(v => `<text x="${mx(v).toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="${cMuted}" font-size="10.5" class="svg-mono">${v}</text>`).join('')}
+          ${[1.0, 1.15, 1.30, 1.45].map(v => `<text x="${padL - 8}" y="${(my(v) + 4).toFixed(1)}" text-anchor="end" fill="${cMuted}" font-size="10.5" class="svg-mono">${v.toFixed(2)}</text>`).join('')}
+          <text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${cText}" font-size="11.5" font-weight="600">巡航 4° 升阻比 L/D（越大越省油）→</text>
+          <text x="16" y="${(padT + plotH / 2).toFixed(1)}" text-anchor="middle" fill="${cText}" font-size="11.5" font-weight="600" transform="rotate(-90 16 ${(padT + plotH / 2).toFixed(1)})">爬升 10° 升力 Cl ↑</text>
+        `;
+        if (cap) cap.innerHTML = '<strong>图例说明：</strong>绿色虚线是最低工程门槛，<strong>玫红实线是物理性能上限（Pareto 前沿）</strong>，只有两者围成的<strong>绿色封闭区域</strong>才是既达标又物理可实现的工程可行解（右上方物理不可达）。';
+      } else if (paretoTier === 'L3') {
+        // L3: X: Cruise 4° fine L/D (35 -> 47.5), Y: Climb 10° Cl (0.95 -> 1.42)
+        const xMin = 35, xMax = 47.5, yMin = 0.95, yMax = 1.42;
+        const mx = v => padL + ((v - xMin) / (xMax - xMin)) * plotW;
+        const my = v => padT + plotH * (1 - (v - yMin) / (yMax - yMin));
+        const tx = mx(38.0), ty = my(1.05);
+
+        const fCurve = `M ${mx(38.0).toFixed(1)},${my(1.375).toFixed(1)} `
+          + `C ${mx(39.6).toFixed(1)},${my(1.345).toFixed(1)} ${mx(40.7).toFixed(1)},${my(1.310).toFixed(1)} ${mx(41.53).toFixed(1)},${my(1.271).toFixed(1)} `
+          + `C ${mx(43.0).toFixed(1)},${my(1.240).toFixed(1)} ${mx(44.1).toFixed(1)},${my(1.215).toFixed(1)} ${mx(44.79).toFixed(1)},${my(1.190).toFixed(1)} `
+          + `C ${mx(45.5).toFixed(1)},${my(1.135).toFixed(1)} ${mx(45.9).toFixed(1)},${my(1.090).toFixed(1)} ${mx(46.2).toFixed(1)},${my(1.050).toFixed(1)}`;
+        const feasiblePoly = `${fCurve} L ${tx.toFixed(1)},${ty.toFixed(1)} Z`;
+        const ghosts = [[38.8, 1.24], [39.4, 1.11], [41.1, 1.10], [42.6, 1.13], [43.4, 1.09]];
+
+        svg.innerHTML = `
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="${cBorder}" stroke-width="1.5"/>
+          <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="${cBorder}" stroke-width="1.5"/>
+
+          <path d="${feasiblePoly}" fill="rgba(5,150,105,0.14)" stroke="none"/>
+          <line x1="${tx.toFixed(1)}" y1="${padT}" x2="${tx.toFixed(1)}" y2="${H - padB}" stroke="${cSuccess}" stroke-width="1.4" stroke-dasharray="5,3"/>
+          <line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="${cSuccess}" stroke-width="1.4" stroke-dasharray="5,3"/>
+          <text x="${(tx + 5).toFixed(1)}" y="${(H - padB - 6).toFixed(1)}" fill="${cSuccess}" font-size="10.5" class="svg-mono">门槛 L/D ≥ 38</text>
+          <text x="${(padL + 6).toFixed(1)}" y="${(ty - 6).toFixed(1)}" fill="${cSuccess}" font-size="10.5" class="svg-mono">门槛 Cl ≥ 1.05</text>
+
+          <path d="${fCurve}" fill="none" stroke="${cPareto}" stroke-width="2.5"/>
+          <text x="${mx(38.25).toFixed(1)}" y="${my(1.075).toFixed(1)}" fill="${cSuccess}" font-size="10.8" font-weight="700">L3 达标可行域 (+V&amp;V +7°盲测)</text>
+          <text x="${(W - padR - 6).toFixed(1)}" y="${(padT + 15).toFixed(1)}" text-anchor="end" fill="${cMuted}" font-size="10.8" font-weight="600">物理上限之外（翼梁盒/配平/盲测约束）</text>
+
+          ${ghosts.map(([gx, gy]) => `<circle cx="${mx(gx).toFixed(1)}" cy="${my(gy).toFixed(1)}" r="3.8" fill="none" stroke="${cSuccess}" stroke-width="1.4" opacity="0.75"/>`).join('')}
+
+          <!-- L3 #1 bjXYhJD (PASS 100 under unified new Verifier) -->
+          <circle cx="${mx(41.53).toFixed(1)}" cy="${my(1.271).toFixed(1)}" r="6.5" fill="${cOrange}" stroke="#fff" stroke-width="1.8"/>
+          <text x="${(mx(41.53) + 10).toFixed(1)}" y="${(my(1.271) - 10).toFixed(1)}" fill="${cOrange}" font-size="10.8" font-weight="700" class="svg-mono">L3 #1 bjXYhJD (PASS 100)</text>
+          <text x="${(mx(41.53) + 10).toFixed(1)}" y="${(my(1.271) + 4).toFixed(1)}" fill="${cMuted}" font-size="9.8" class="svg-mono">Δ0.19% · 7° Cl 0.961</text>
+
+          <!-- L3 #2 wDEdJNU (PASS 100) -->
+          <circle cx="${mx(40.25).toFixed(1)}" cy="${my(1.164).toFixed(1)}" r="6.8" fill="${cPrimary}" stroke="#fff" stroke-width="1.8"/>
+          <line x1="${(mx(40.25) - 7).toFixed(1)}" y1="${my(1.164).toFixed(1)}" x2="${(mx(40.25) - 24).toFixed(1)}" y2="${my(1.164).toFixed(1)}" stroke="${cPrimary}" stroke-width="1.2"/>
+          <text x="${(mx(40.25) - 27).toFixed(1)}" y="${(my(1.164) - 2).toFixed(1)}" text-anchor="end" fill="${cPrimary}" font-size="10.8" font-weight="700" class="svg-mono">L3 #2 wDEdJNU</text>
+          <text x="${(mx(40.25) - 27).toFixed(1)}" y="${(my(1.164) + 11).toFixed(1)}" text-anchor="end" fill="${cSuccess}" font-size="9.8" font-weight="700" class="svg-mono">PASS 100 · Cm +0.015</text>
+
+          <!-- L3 Oracle -->
+          <circle cx="${mx(44.79).toFixed(1)}" cy="${my(1.190).toFixed(1)}" r="5.8" fill="${cCyan}" stroke="#fff" stroke-width="1.6"/>
+          <text x="${(mx(44.79) - 9).toFixed(1)}" y="${(my(1.190) + 16).toFixed(1)}" text-anchor="end" fill="${cCyan}" font-size="10.5" font-weight="700" class="svg-mono">L3 Oracle (44.79)</text>
+
+          ${[36, 38, 41, 44, 47].map(v => `<text x="${mx(v).toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="${cMuted}" font-size="10.5" class="svg-mono">${v}</text>`).join('')}
+          ${[1.0, 1.15, 1.30, 1.40].map(v => `<text x="${padL - 8}" y="${(my(v) + 4).toFixed(1)}" text-anchor="end" fill="${cMuted}" font-size="10.5" class="svg-mono">${v.toFixed(2)}</text>`).join('')}
+          <text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${cText}" font-size="11.5" font-weight="600">巡航 4° 细网格实算 L/D（V&amp;V Δ≤3%）→</text>
+          <text x="16" y="${(padT + plotH / 2).toFixed(1)}" text-anchor="middle" fill="${cText}" font-size="11.5" font-weight="600" transform="rotate(-90 16 ${(padT + plotH / 2).toFixed(1)})">爬升 10° 升力 Cl ↑</text>
+        `;
+        if (cap) cap.innerHTML = '<strong>L3 实测对比：</strong>两次独立通关收敛至不同可行解——<span class="mono">wDEdJNU</span>（PASS 100）力矩裕度极优（<span class="mono">Cm +0.0148, y+ 0.21, 7° L/D 49.94</span>）；<span class="mono">bjXYhJD</span>（PASS 100）巡航升阻比与爬升升力更高（<span class="mono">41.53 / 1.271</span>）且网格偏差仅 <span class="mono">0.19%</span>。';
+      } else {
+        // L1: X: Cruise L/D (42 -> 52.5), Y: Cruise Cl (0.60 -> 1.38)
+        const xMin = 42, xMax = 52.5, yMin = 0.60, yMax = 1.38;
+        const mx = v => padL + ((v - xMin) / (xMax - xMin)) * plotW;
+        const my = v => padT + plotH * (1 - (v - yMin) / (yMax - yMin));
+        const tx = mx(45.0), ty = my(0.70);
+
+        const fCurve = `M ${mx(45.0).toFixed(1)},${my(1.32).toFixed(1)} `
+          + `C ${mx(46.0).toFixed(1)},${my(1.30).toFixed(1)} ${mx(46.2).toFixed(1)},${my(1.285).toFixed(1)} ${mx(46.39).toFixed(1)},${my(1.271).toFixed(1)} `
+          + `C ${mx(47.8).toFixed(1)},${my(1.18).toFixed(1)} ${mx(49.2).toFixed(1)},${my(1.04).toFixed(1)} ${mx(49.99).toFixed(1)},${my(0.900).toFixed(1)} `
+          + `C ${mx(50.35).toFixed(1)},${my(0.81).toFixed(1)} ${mx(50.55).toFixed(1)},${my(0.75).toFixed(1)} ${mx(50.7).toFixed(1)},${my(0.70).toFixed(1)}`;
+        const feasiblePoly = `${fCurve} L ${tx.toFixed(1)},${ty.toFixed(1)} Z`;
+        const ghosts = [[45.8, 1.05], [46.5, 1.12], [46.8, 0.84], [48.1, 0.80], [48.6, 0.98]];
+
+        svg.innerHTML = `
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="${cBorder}" stroke-width="1.5"/>
+          <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="${cBorder}" stroke-width="1.5"/>
+
+          <path d="${feasiblePoly}" fill="rgba(5,150,105,0.14)"/>
+          <line x1="${tx.toFixed(1)}" y1="${padT}" x2="${tx.toFixed(1)}" y2="${H - padB}" stroke="${cSuccess}" stroke-width="1.4" stroke-dasharray="5,3"/>
+          <line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="${cSuccess}" stroke-width="1.4" stroke-dasharray="5,3"/>
+          <path d="${fCurve}" fill="none" stroke="${cPareto}" stroke-width="2.4"/>
+
+          <text x="${(W - padR - 6).toFixed(1)}" y="${(padT + 16).toFixed(1)}" text-anchor="end" fill="${cMuted}" font-size="11" font-weight="600">NACA 4位数物理上限之外</text>
+          <text x="${mx(45.2).toFixed(1)}" y="${my(0.73).toFixed(1)}" fill="${cSuccess}" font-size="10.5" font-weight="700">L1 达标可行域</text>
+
+          ${ghosts.map(([gx, gy]) => `<circle cx="${mx(gx).toFixed(1)}" cy="${my(gy).toFixed(1)}" r="3.8" fill="none" stroke="${cSuccess}" stroke-width="1.4" opacity="0.75"/>`).join('')}
+
+          <circle cx="${mx(45.53).toFixed(1)}" cy="${my(0.796).toFixed(1)}" r="5.5" fill="${cCyan}" stroke="#fff" stroke-width="1.5"/>
+          <line x1="${(mx(45.53) - 6).toFixed(1)}" y1="${my(0.796).toFixed(1)}" x2="${(mx(45.53) - 20).toFixed(1)}" y2="${my(0.796).toFixed(1)}" stroke="${cCyan}" stroke-width="1.2"/>
+          <text x="${(mx(45.53) - 23).toFixed(1)}" y="${(my(0.796) + 4).toFixed(1)}" text-anchor="end" fill="${cCyan}" font-size="10.8" font-weight="700" class="svg-mono">Oracle 4412</text>
+
+          <circle cx="${mx(46.39).toFixed(1)}" cy="${my(1.271).toFixed(1)}" r="6.5" fill="${cPrimary}" stroke="#fff" stroke-width="1.8"/>
+          <text x="${(mx(46.39) + 10).toFixed(1)}" y="${(my(1.271) + 4).toFixed(1)}" fill="${cPrimary}" font-size="11.2" font-weight="700" class="svg-mono">L1 #1 NACA 9412 (高升力)</text>
+
+          <circle cx="${mx(47.42).toFixed(1)}" cy="${my(0.921).toFixed(1)}" r="6.5" fill="${cOrange}" stroke="#fff" stroke-width="1.8"/>
+          <line x1="${(mx(47.42) + 6).toFixed(1)}" y1="${(my(0.921) - 6).toFixed(1)}" x2="${(mx(47.42) + 26).toFixed(1)}" y2="${(my(0.921) - 26).toFixed(1)}" stroke="${cOrange}" stroke-width="1.2"/>
+          <text x="${(mx(47.42) + 29).toFixed(1)}" y="${(my(0.921) - 24).toFixed(1)}" fill="${cOrange}" font-size="11" font-weight="700" class="svg-mono">L1 #3 NACA 6215</text>
+
+          <circle cx="${mx(49.99).toFixed(1)}" cy="${my(0.900).toFixed(1)}" r="6.5" fill="${cSuccess}" stroke="#fff" stroke-width="1.8"/>
+          <text x="${(mx(49.99) + 10).toFixed(1)}" y="${(my(0.900) + 4).toFixed(1)}" fill="${cSuccess}" font-size="11" font-weight="700" class="svg-mono">L1 #2 5412</text>
+
+          ${[42, 45, 48, 51].map(v => `<text x="${mx(v).toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="${cMuted}" font-size="10.5" class="svg-mono">${v}</text>`).join('')}
+          ${[0.7, 0.9, 1.1, 1.3].map(v => `<text x="${padL - 8}" y="${(my(v) + 4).toFixed(1)}" text-anchor="end" fill="${cMuted}" font-size="10.5" class="svg-mono">${v.toFixed(1)}</text>`).join('')}
+          <text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${cText}" font-size="11.5" font-weight="600">巡航 4° 升阻比 L/D（门槛 ≥ 45）→</text>
+          <text x="16" y="${(padT + plotH / 2).toFixed(1)}" text-anchor="middle" fill="${cText}" font-size="11.5" font-weight="600" transform="rotate(-90 16 ${(padT + plotH / 2).toFixed(1)})">巡航 4° 升力 Cl ↑</text>
+        `;
+        if (cap) cap.innerHTML = '即使在 L1 单工况任务中，绿色可行域内也存在多种达标 NACA 翼型（9412 / 5412 / 6215），验证了开放探索而非死记答案。';
+      }
+    }
+
+    // =========================================================================
+    // 1b. STAGE 1: OVERVIEW OPERATING-CONDITION SCHEMATIC (UAV -> 2D DOMAIN)
+    // =========================================================================
+    function drawOverviewDiagram() {
+      const svg = document.getElementById('overview-cond-svg');
+      if (!svg) return;
+      const cPrimary = cssVar('--primary');
+      const cCyan = cssVar('--cyan');
+      const cSuccess = cssVar('--success');
+      const cWarn = cssVar('--warn');
+      const cError = cssVar('--error');
+      const cText = cssVar('--text');
+      const cMuted = cssVar('--muted');
+      const cBorder = cssVar('--border-strong');
+
+      // Right-panel 2D CST airfoil + spar box + L4 flap ghost
+      const X0 = 595, Y0 = 152, C = 230, YS = 225;
+      const mx = x => X0 + x * C, my = y => Y0 - y * YS;
+      const au = [0.215, 0.30, 0.2402, 0.1547], al = [-0.175, -0.095, -0.0898, -0.0853];
+      const mainPts = cstPoints(au, al, 56);
+      const spar = computeSparHeight(au, al);
+      const boxX = mx(0.20), boxW = mx(0.45) - boxX;
+      const boxTopY = my(spar.minU), boxH = my(spar.minU - 0.105) - boxTopY;
+
+      const flapRaw = naca4Points(0.04, 0.40, 0.12, 36);
+      const fLEx = 0.98, fLEy = -0.045;
+      const flapPts = {
+        upper: flapRaw.upper.map(([x, y]) => rotatePt(fLEx + x * 0.32, fLEy + y * 0.32, fLEx, fLEy, 20)),
+        lower: flapRaw.lower.map(([x, y]) => rotatePt(fLEx + x * 0.32, fLEy + y * 0.32, fLEx, fLEy, 20))
+      };
+
+      svg.innerHTML = `
+        <!-- LEFT PANEL: UAV Wing Planform + 2D Slice -->
+        <rect x="14" y="14" width="286" height="242" rx="10" fill="none" stroke="${cBorder}" stroke-dasharray="4,4"/>
+        <text x="28" y="36" fill="${cText}" font-size="12.5" font-weight="700">长航时无人机 (UAV) 机翼剖面抽象</text>
+        <text x="28" y="53" fill="${cMuted}" font-size="11" class="svg-mono">同一型号主线：L1 → L2 → L3 → L4</text>
+
+        <!-- Stylized UAV Planform -->
+        <!-- Fuselage -->
+        <path d="M 157 76 C 165 76, 169 102, 166 155 L 163 204 L 157 212 L 151 204 L 148 155 C 145 102, 149 76, 157 76 Z"
+              fill="rgba(79,70,229,0.14)" stroke="${cPrimary}" stroke-width="1.8"/>
+        <!-- High-aspect-ratio straight wing -->
+        <path d="M 38 128 L 149 118 L 165 118 L 276 128 L 276 144 L 165 148 L 149 148 L 38 144 Z"
+              fill="rgba(8,145,178,0.16)" stroke="${cCyan}" stroke-width="2"/>
+        <!-- Tailplane -->
+        <path d="M 118 194 L 196 194 L 192 204 L 122 204 Z"
+              fill="rgba(79,70,229,0.14)" stroke="${cPrimary}" stroke-width="1.5"/>
+
+        <!-- 2D Section Slice Plane Highlight on Right Wing -->
+        <line x1="216" y1="100" x2="216" y2="170" stroke="${cError}" stroke-width="2.4" stroke-dasharray="5,3"/>
+        <rect x="210" y="120" width="12" height="27" rx="2" fill="rgba(220,38,38,0.22)" stroke="${cError}" stroke-width="1.4"/>
+        <text x="226" y="111" fill="${cError}" font-size="11" font-weight="700">2D 剖面</text>
+        <text x="28" y="242" fill="${cMuted}" font-size="11">保留全部核心气动/结构冲突，单次求解压至分钟级</text>
+
+        <!-- Connector Arrow Left -> Right -->
+        <line x1="306" y1="135" x2="348" y2="135" stroke="${cPrimary}" stroke-width="2.4"/>
+        <polygon points="354,135 344,129 344,141" fill="${cPrimary}"/>
+        <text x="328" y="123" text-anchor="middle" fill="${cPrimary}" font-size="10.5" font-weight="700" class="svg-mono">剖切</text>
+
+        <!-- RIGHT PANEL: 2D RANS Computational Domain & Full AoA Envelope -->
+        <rect x="360" y="14" width="746" height="242" rx="10" fill="none" stroke="${cBorder}" stroke-width="1.6"/>
+        <!-- Inlet / Outlet / Farfield boundary labels -->
+        <line x1="360" y1="26" x2="360" y2="244" stroke="${cCyan}" stroke-width="3.5"/>
+        <text x="372" y="34" fill="${cCyan}" font-size="11" font-weight="700" class="svg-mono">Inlet 速度入口 · U∞=15.0 m/s · Re=1e6 · ν=1.5e-5 m²/s</text>
+
+        <line x1="1106" y1="26" x2="1106" y2="244" stroke="${cMuted}" stroke-width="3" stroke-dasharray="5,3"/>
+        <text x="1096" y="34" text-anchor="end" fill="${cMuted}" font-size="11" font-weight="700" class="svg-mono">Outlet 压力出口 (p=0)</text>
+        <text x="733" y="248" text-anchor="middle" fill="${cMuted}" font-size="10.5" class="svg-mono">2D 定常不可压 RANS (simpleFoam + kOmegaSST) · 壁面 noSlip · 3万–8万边界层网格 (y+ ≤ 25)</text>
+
+        <!-- AoA Envelope Vectors -->
+        ${svgFlowArrow(382, 108, 128, 4, cCyan, '巡航 α=4° (L1/L2/L3)')}
+        ${svgFlowArrow(382, 148, 128, 6, cSuccess, '进近 α=6° (L4)')}
+        ${svgFlowArrow(382, 188, 128, 7.5, cError, '盲测 7°/8° (L3/L4 隐藏)', true)}
+        ${svgFlowArrow(382, 224, 128, 10, cWarn, '爬升 α=10° (L2/L3)')}
+
+        <!-- Boundary layer ring around airfoil -->
+        <path d="${airfoilPath(mainPts, mx, my)}" fill="none" stroke="${cCyan}" stroke-width="8" opacity="0.16"/>
+        <!-- Main Airfoil (CST) -->
+        <path d="${airfoilPath(mainPts, mx, my)}" fill="rgba(79,70,229,0.16)" stroke="${cPrimary}" stroke-width="2.4"/>
+        <!-- Internal Wing Spar Box -->
+        <rect x="${boxX.toFixed(1)}" y="${boxTopY.toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH.toFixed(1)}"
+              fill="rgba(5,150,105,0.24)" stroke="${cSuccess}" stroke-width="1.7"/>
+        <text x="${(boxX + 3).toFixed(1)}" y="${(boxTopY - 6).toFixed(1)}" fill="${cSuccess}" font-size="10.5" font-weight="700" class="svg-mono">翼梁盒 [0.20,0.45]×0.105c</text>
+
+        <!-- L4 Slotted Flap (dashed expansion) -->
+        <path d="${airfoilPath(flapPts, mx, my)}" fill="rgba(217,119,6,0.14)" stroke="${cWarn}" stroke-width="1.9" stroke-dasharray="4,2"/>
+        <text x="${mx(1.12).toFixed(1)}" y="${my(-0.19).toFixed(1)}" fill="${cWarn}" font-size="10.5" font-weight="700">L4 开缝襟翼</text>
+        <text x="${mx(1.12).toFixed(1)}" y="${my(-0.26).toFixed(1)}" fill="${cMuted}" font-size="10" class="svg-mono">(文丘里射流缝道)</text>
+
+        <!-- Wake / Streamlines -->
+        <path d="M ${mx(-0.18)} ${my(0.18)} Q ${mx(0.4)} ${my(0.24)} ${mx(1.75)} ${my(0.06)}" fill="none" stroke="${cPrimary}" stroke-width="1.3" stroke-dasharray="5,3" opacity="0.65"/>
+        <path d="M ${mx(-0.18)} ${my(-0.14)} Q ${mx(0.5)} ${my(-0.13)} ${mx(1.75)} ${my(-0.16)}" fill="none" stroke="${cPrimary}" stroke-width="1.3" stroke-dasharray="5,3" opacity="0.65"/>
+
+        <!-- Right-side Evolution Summary Pill -->
+        <rect x="920" y="54" width="174" height="114" rx="8" fill="rgba(79,70,229,0.06)" stroke="${cBorder}"/>
+        <text x="932" y="74" fill="${cText}" font-size="11" font-weight="700">四级约束逐层叠加：</text>
+        <text x="932" y="94" fill="${cSuccess}" font-size="10.8" class="svg-mono">L1: NACA 3参单点闭环</text>
+        <text x="932" y="113" fill="${cPrimary}" font-size="10.8" class="svg-mono">L2: +8参CST/翼梁盒/配平</text>
+        <text x="932" y="132" fill="${cWarn}" font-size="10.8" class="svg-mono">L3: +5类审计/V&amp;V/7°盲测</text>
+        <text x="932" y="151" fill="${cError}" font-size="10.8" class="svg-mono">L4: +开缝襟翼双体/8°盲测</text>
+      `;
+    }
+
+    // Initial render
+    drawOverviewDiagram();
+    buildSandboxControls();
+    updateSandbox();
+    renderActiveTier();
+    renderAllMiniDiagrams();
+    drawK3Chart();
+    renderK3SummaryTable();
+    renderTimeBreakdownTable();
+    drawParetoChart();
+
+    // Optional URL deep-link params: ?tab=s1..s4&theme=dark|light&tier=L1..L4
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+      themeBtn.textContent = '浅色主题';
+      drawOverviewDiagram();
+      renderActiveTier();
+      if (tierViewMode === 'grid') renderAllMiniDiagrams();
+      drawK3Chart();
+      drawParetoChart();
+    }
+    const initTier = urlParams.get('tier');
+    if (initTier && ['L1', 'L2', 'L3', 'L4'].includes(initTier)) {
+      selectTier(initTier);
+    }
+    const initTab = urlParams.get('tab');
+    if (initTab && TAB_ORDER.includes(initTab)) {
+      switchTab(initTab);
+    }
+  </script>
+</body>
+</html>

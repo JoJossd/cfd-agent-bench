@@ -1,0 +1,12 @@
+services:
+  main:
+    network_mode: host
+    cpuset: "0-7"
+    environment:
+      # Disable hwloc GL/GPU plugins that probe X11 TCP 127.0.0.1:6000
+      # (hangs in SYN_SENT under WSL2 host-net), while keeping local host endpoints/proxies reachable.
+      - HWLOC_COMPONENTS=-gl,-opencl,-cuda,-nvml
+      # Prevent OpenMP/BLAS thread oversubscription across MPI ranks inside the 8-core cgroup.
+      - OMP_NUM_THREADS=1
+      - OPENBLAS_NUM_THREADS=1
+      - MKL_NUM_THREADS=1

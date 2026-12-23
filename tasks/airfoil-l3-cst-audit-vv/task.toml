@@ -1,0 +1,42 @@
+schema_version = "1.4"
+
+[[artifacts]]
+source = "/app/output"
+destination = "demo_artifacts"
+
+[task]
+name = "cfd-agent-bench/airfoil-l3-cst-audit-vv"
+version = "1.0.0"
+description = "L3: Broken CST multi-point baseline fault audit, flying-wing spar-box/reflex redesign, 2-level grid independence V&V, and held-out off-design verification"
+keywords = ["cfd", "openfoam", "cadquery", "gmsh", "cst", "multipoint", "debugging", "grid-independence", "vv"]
+
+[[task.authors]]
+name = "CFD Agent Bench"
+
+[metadata]
+difficulty = "hard"
+tier = "L3"
+category = "cfd-engineering"
+tags = ["openfoam", "cadquery", "gmsh", "cst", "multipoint", "debugging", "fault-injection", "grid-independence", "held-out"]
+
+[verifier]
+timeout_sec = 600.0
+environment_mode = "shared"
+collect = []
+
+[verifier.env]
+
+[agent]
+timeout_sec = 2400.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900.0
+cpus = 8
+memory = "8G"
+os = "linux"
+mcp_servers = []
+
+[environment.env]
+
+[solution.env]

@@ -1,0 +1,36 @@
+{
+  "task_name": "airfoil-ld-optimization",
+  "description": "Closed-loop 2D NACA 4-digit airfoil aerodynamic optimization using CadQuery, Gmsh, and OpenFOAM",
+  "flow_conditions": {
+    "chord_m": 1.0,
+    "u_inf_m_s": 15.0,
+    "nu_m2_s": 1.5e-5,
+    "rho_kg_m3": 1.225,
+    "reynolds_number": 1000000,
+    "alpha_deg": 4.0,
+    "turbulence_model": "kOmegaSST",
+    "solver": "simpleFoam"
+  },
+  "baseline_naca4": {
+    "code": "0024",
+    "m": 0.0,
+    "p": 0.0,
+    "t": 0.24
+  },
+  "parameter_bounds": {
+    "m_range": [0.0, 0.09],
+    "p_range": [0.2, 0.6],
+    "t_range": [0.12, 0.30]
+  },
+  "engineering_requirements": {
+    "min_ld_ratio": 45.0,
+    "min_cl": 0.70,
+    "min_thickness_ratio": 0.12,
+    "max_thickness_ratio": 0.30,
+    "min_le_radius_ratio": 0.012,
+    "max_te_thickness_ratio": 0.004,
+    "chord_tolerance_m": 0.005,
+    "max_residual": 1e-4,
+    "min_iterations": 2
+  }
+}
